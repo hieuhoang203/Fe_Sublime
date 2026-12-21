@@ -10,6 +10,10 @@ interface Song {
   duration: number;
   coverUrl?: string;
   isLiked?: boolean;
+  genre?: string;
+  playCount?: number;
+  releaseDate?: string;
+  lyrics?: string;
 }
 
 interface MusicPlayerContextType {

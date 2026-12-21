@@ -1,45 +1,31 @@
 "use client";
 
-import { MainLayout } from "@/components/layout/main-layout";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
-import { Button } from "@/components/ui/button";
+import { useState } from "react";
 import { useSongDrawer } from "@/contexts/song-drawer-context";
+import { useMusicPlayer } from "@/contexts/music-player-context";
+import { useConfirmDialog } from "@/components/ui/confirm-dialog";
 import {
   Play,
   Pause,
   Shuffle,
-  Repeat,
   Heart,
-  Download,
-  MoreVertical,
   Search,
-  Filter,
   Clock,
   Music,
-  Plus,
-  Trash2,
 } from "lucide-react";
-import { Input } from "@/components/ui/input";
-import { useState } from "react";
-import { useConfirmDialog } from "@/components/ui/confirm-dialog";
+import { cn } from "@/lib/utils";
 
 interface LikedSong {
   id: string;
   title: string;
   artist: string;
-  album?: string;
-  duration: number; // in seconds
+  album: string;
+  duration: number;
   likedAt: string;
-  coverImage?: string;
-  genre?: string;
+  genre: string;
+  gradient: string;
   coverUrl?: string;
-  isLiked?: boolean;
+  isLiked: boolean;
   releaseDate?: string;
   playCount?: number;
   lyrics?: string;
@@ -48,24 +34,22 @@ interface LikedSong {
 export default function LikedSongs() {
   const { confirm, ConfirmDialog } = useConfirmDialog();
   const { openDrawer } = useSongDrawer();
-  const [isPlaying, setIsPlaying] = useState(false);
+  const { currentSong, isPlaying, setCurrentSong, setIsPlaying, playPause } =
+    useMusicPlayer();
   const [searchTerm, setSearchTerm] = useState("");
-  const [filterGenre, setFilterGenre] = useState<string>("all");
+  const [filterGenre, setFilterGenre] = useState("all");
 
-  // Mock data - replace with actual API calls
   const [likedSongs, setLikedSongs] = useState<LikedSong[]>([
     {
       id: "1",
       title: "Summer Vibes",
-      artist: "Current Artist",
+      artist: "John Doe",
       album: "Summer Collection",
-      duration: 225, // 3:45 in seconds
-      likedAt: "2024-06-20",
-      coverImage: "/api/placeholder/64/64",
+      duration: 225,
+      likedAt: "Jun 20, 2024",
       genre: "Pop",
-      coverUrl: "",
+      gradient: "from-[#1db954] to-[#064e3b]",
       isLiked: true,
-      releaseDate: "2024-06-15",
       playCount: 1250000,
       lyrics:
         "Summer vibes are calling me\nTo the beach where I want to be\nWaves are crashing on the shore\nThis is what I'm living for",
@@ -73,15 +57,13 @@ export default function LikedSongs() {
     {
       id: "2",
       title: "Midnight Dreams",
-      artist: "Another Artist",
+      artist: "Jane Smith",
       album: "Night Songs",
-      duration: 252, // 4:12 in seconds
-      likedAt: "2024-06-18",
-      coverImage: "/api/placeholder/64/64",
+      duration: 252,
+      likedAt: "Jun 18, 2024",
       genre: "Electronic",
-      coverUrl: "",
+      gradient: "from-[#6366f1] to-[#1e1b4b]",
       isLiked: true,
-      releaseDate: "2024-05-20",
       playCount: 890000,
       lyrics:
         "In the midnight hour\nWhen the world is still\nI close my eyes and dream\nOf a love that's real",
@@ -89,93 +71,80 @@ export default function LikedSongs() {
     {
       id: "3",
       title: "City Lights",
-      artist: "Urban Artist",
+      artist: "Mike Johnson",
       album: "Urban Stories",
-      duration: 235, // 3:55 in seconds
-      likedAt: "2024-06-15",
-      coverImage: "/api/placeholder/64/64",
+      duration: 235,
+      likedAt: "Jun 15, 2024",
       genre: "Hip Hop",
-      coverUrl: "",
+      gradient: "from-[#ec4899] to-[#4c0519]",
       isLiked: true,
-      releaseDate: "2024-04-10",
       playCount: 2100000,
-      lyrics:
-        "City lights shining bright\nIn the urban jungle tonight\nConcrete dreams and neon signs\nThis is where my story begins",
     },
     {
       id: "4",
       title: "New Beginning",
       artist: "Indie Artist",
       album: "Fresh Start",
-      duration: 208, // 3:28 in seconds
-      likedAt: "2024-06-10",
-      coverImage: "/api/placeholder/64/64",
+      duration: 208,
+      likedAt: "Jun 10, 2024",
       genre: "Indie",
-      coverUrl: "",
+      gradient: "from-[#f59e0b] to-[#78350f]",
       isLiked: true,
-      releaseDate: "2024-07-01",
       playCount: 450000,
-      lyrics:
-        "A new beginning starts today\nWith every step I find my way\nThe past is gone, the future's bright\nI'm ready for this new light",
     },
     {
       id: "5",
       title: "Ocean Waves",
-      artist: "Ambient Artist",
+      artist: "Sarah Wilson",
       album: "Nature Sounds",
-      duration: 320, // 5:20 in seconds
-      likedAt: "2024-06-08",
-      coverImage: "/api/placeholder/64/64",
+      duration: 320,
+      likedAt: "Jun 8, 2024",
       genre: "Ambient",
-      coverUrl: "",
+      gradient: "from-[#0ea5e9] to-[#0c4a6e]",
       isLiked: true,
-      releaseDate: "2024-03-25",
       playCount: 320000,
-      lyrics:
-        "Ocean waves crash against the shore\nNature's symphony forevermore\nIn the rhythm of the sea\nI find my peace and harmony",
     },
     {
       id: "6",
       title: "Dance Floor",
       artist: "EDM Artist",
       album: "Party Hits",
-      duration: 195, // 3:15 in seconds
-      likedAt: "2024-06-05",
-      coverImage: "/api/placeholder/64/64",
+      duration: 195,
+      likedAt: "Jun 5, 2024",
       genre: "Electronic",
-      coverUrl: "",
+      gradient: "from-[#a855f7] to-[#3b0764]",
       isLiked: true,
-      releaseDate: "2024-02-14",
       playCount: 1800000,
-      lyrics:
-        "On the dance floor we unite\nUnder the neon lights\nFeel the beat, feel the heat\nMove your body to the rhythm",
     },
   ]);
 
-  const genres = Array.from(
-    new Set(likedSongs.map((song) => song.genre).filter(Boolean))
-  );
+  const genres = Array.from(new Set(likedSongs.map((s) => s.genre)));
 
   const filteredSongs = likedSongs.filter((song) => {
     const matchesSearch =
       song.title.toLowerCase().includes(searchTerm.toLowerCase()) ||
       song.artist.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      song.album?.toLowerCase().includes(searchTerm.toLowerCase());
-
+      song.album.toLowerCase().includes(searchTerm.toLowerCase());
     const matchesGenre = filterGenre === "all" || song.genre === filterGenre;
-
     return matchesSearch && matchesGenre;
   });
 
-  const handlePlayPause = () => {
-    setIsPlaying(!isPlaying);
+  const handlePlaySong = (song: LikedSong) => {
+    if (currentSong?.id === song.id) {
+      playPause();
+    } else {
+      setCurrentSong(song);
+      setIsPlaying(true);
+    }
+    openDrawer(song);
   };
 
-  const handleUnlikeSong = async (songId: string) => {
-    const confirmed = await confirm({
+  const handleUnlikeSong = async (e: React.MouseEvent, songId: string) => {
+    e.stopPropagation();
+    await confirm({
       title: "Remove from Liked Songs",
       description:
-        "Are you sure you want to remove this song from your liked songs?",
+        "Are you sure you want to remove this song from your Liked Songs?",
       variant: "destructive",
       confirmText: "Remove",
       onConfirm: () => {
@@ -184,292 +153,185 @@ export default function LikedSongs() {
     });
   };
 
-  const formatDuration = (duration: string) => {
-    return duration;
-  };
-
-  const formatDate = (dateString: string) => {
-    return new Date(dateString).toLocaleDateString();
-  };
-
-  const totalDuration = likedSongs.reduce((total, song) => {
-    return total + song.duration;
-  }, 0);
-
-  const formatTotalDuration = (totalSeconds: number) => {
-    const hours = Math.floor(totalSeconds / 3600);
-    const minutes = Math.floor((totalSeconds % 3600) / 60);
-    const seconds = totalSeconds % 60;
-
-    if (hours > 0) {
-      return `${hours}:${minutes.toString().padStart(2, "0")}:${seconds
-        .toString()
-        .padStart(2, "0")}`;
-    }
-    return `${minutes}:${seconds.toString().padStart(2, "0")}`;
-  };
-
   return (
-    <div className="p-6 space-y-6">
-      {/* Header */}
-      <div className="flex flex-col md:flex-row gap-6">
-        {/* Cover Image */}
-        <div className="w-64 h-64 bg-gradient-to-br from-purple-500 to-pink-500 rounded-lg flex items-center justify-center flex-shrink-0">
-          <Heart className="h-24 w-24 text-white" />
-        </div>
+    <div className="min-h-full bg-[#121212]">
+      {/* Authentic Spotify Full-Bleed Purple Hero Banner */}
+      <div className="bg-gradient-to-b from-[#5038a0] via-[#34236b] to-[#121212] px-6 pt-8 pb-6">
+        <div className="flex flex-col sm:flex-row items-start sm:items-end gap-6">
+          <div className="w-48 h-48 sm:w-56 sm:h-56 rounded-[4px] bg-gradient-to-br from-[#450af5] via-[#6d5ce7] to-[#c4efd9] flex items-center justify-center shadow-[0_8px_40px_rgba(0,0,0,0.55)] shrink-0">
+            <Heart className="h-24 w-24 text-white fill-white" />
+          </div>
 
-        {/* Playlist Info */}
-        <div className="flex-1 space-y-4">
-          <div>
-            <span className="text-sm text-spotify-text-gray mb-2 block">
+          <div className="space-y-2 min-w-0">
+            <span className="text-xs font-bold uppercase tracking-wider text-white">
               Playlist
             </span>
-            <h1 className="text-4xl font-bold text-white mb-2">Liked Songs</h1>
-            <p className="text-spotify-text-gray text-lg">
-              Songs you've liked will appear here
-            </p>
-          </div>
-
-          {/* Playlist Stats */}
-          <div className="flex items-center gap-6 text-spotify-text-gray">
-            <span className="flex items-center gap-1">
-              <Music className="h-4 w-4 text-white/70" />
+            <h1 className="text-4xl sm:text-6xl font-black tracking-tight text-white">
+              Liked Songs
+            </h1>
+            <p className="text-sm text-white/80 pt-2">
+              <span className="font-bold text-white">Music Lover</span> •{" "}
               {likedSongs.length} songs
-            </span>
-            <span className="flex items-center gap-1">
-              <Clock className="h-4 w-4 text-white/70" />
-              {formatTotalDuration(totalDuration)}
-            </span>
-            <span>Last updated {formatDate(likedSongs[0]?.likedAt || "")}</span>
-          </div>
-
-          {/* Action Buttons */}
-          <div className="flex items-center gap-4">
-            <Button
-              onClick={handlePlayPause}
-              variant="spotify"
-              size="lg"
-              className="h-14 px-8"
-              disabled={likedSongs.length === 0}
-            >
-              {isPlaying ? (
-                <Pause className="h-6 w-6 mr-2" />
-              ) : (
-                <Play className="h-6 w-6 mr-2" />
-              )}
-              {isPlaying ? "Pause" : "Play"}
-            </Button>
-            <Button
-              variant="ghost"
-              size="icon"
-              className="h-14 w-14 text-white/70 hover:text-white hover:bg-white/10"
-              disabled={likedSongs.length === 0}
-            >
-              <Shuffle className="h-6 w-6" />
-            </Button>
-            <Button
-              variant="ghost"
-              size="icon"
-              className="h-14 w-14 text-white/70 hover:text-white hover:bg-white/10"
-              disabled={likedSongs.length === 0}
-            >
-              <Repeat className="h-6 w-6" />
-            </Button>
-            <Button
-              variant="ghost"
-              size="icon"
-              className="h-14 w-14 text-white/70 hover:text-white hover:bg-white/10"
-              disabled={likedSongs.length === 0}
-            >
-              <Download className="h-6 w-6" />
-            </Button>
-            <Button
-              variant="ghost"
-              size="icon"
-              className="h-14 w-14 text-white/70 hover:text-white hover:bg-white/10"
-              disabled={likedSongs.length === 0}
-            >
-              <MoreVertical className="h-6 w-6" />
-            </Button>
+            </p>
           </div>
         </div>
       </div>
 
-      {/* Search and Filter */}
-      <Card className="bg-spotify-gray border-spotify-light-gray">
-        <CardContent className="p-4">
-          <div className="flex flex-col md:flex-row gap-4">
-            <div className="flex-1 relative">
-              <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-white/70" />
-              <Input
-                placeholder="Search in your liked songs..."
-                value={searchTerm}
-                onChange={(e) => setSearchTerm(e.target.value)}
-                className="pl-10 pr-4 bg-spotify-light-gray border border-spotify-light-gray text-white placeholder:text-spotify-text-gray focus:border-spotify-green focus:ring-2 focus:ring-spotify-green/20"
-              />
-            </div>
-            <div className="flex gap-2">
-              <div className="custom-select-wrapper">
-                <select
-                  value={filterGenre}
-                  onChange={(e) => setFilterGenre(e.target.value)}
-                  className="enhanced-select"
-                >
-                  <option
-                    value="all"
-                    className="bg-spotify-light-gray text-white"
-                  >
-                    All Genres
-                  </option>
-                  {genres.map((genre) => (
-                    <option
-                      key={genre}
-                      value={genre}
-                      className="bg-spotify-light-gray text-white"
-                    >
-                      {genre}
-                    </option>
-                  ))}
-                </select>
-              </div>
-              <Button
-                variant="spotifySecondary"
-                size="sm"
-                className="text-white"
-              >
-                <Filter className="h-4 w-4 mr-2" />
-                Filter
-              </Button>
-            </div>
-          </div>
-        </CardContent>
-      </Card>
+      {/* Action Bar + Search/Filter */}
+      <div className="px-6 py-4 flex flex-wrap items-center justify-between gap-4">
+        <div className="flex items-center gap-5">
+          <button
+            type="button"
+            onClick={() => {
+              if (filteredSongs[0]) handlePlaySong(filteredSongs[0]);
+            }}
+            disabled={filteredSongs.length === 0}
+            className="w-14 h-14 rounded-full bg-[#1ed760] hover:bg-[#3be477] hover:scale-105 text-black flex items-center justify-center shadow-lg transition-transform disabled:opacity-40"
+          >
+            {isPlaying ? (
+              <Pause className="h-6 w-6 fill-current" />
+            ) : (
+              <Play className="h-6 w-6 fill-current ml-0.5" />
+            )}
+          </button>
 
-      {/* Songs List */}
-      <Card className="bg-spotify-gray border-spotify-light-gray">
-        <CardHeader>
-          <CardTitle className="text-white">
-            Liked Songs ({filteredSongs.length})
-          </CardTitle>
-          <CardDescription className="text-spotify-text-gray">
-            All songs you've liked
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          <div className="space-y-2">
-            {filteredSongs.map((song, index) => (
+          <button
+            type="button"
+            className="text-[#b3b3b3] hover:text-white transition-colors"
+            title="Shuffle"
+          >
+            <Shuffle className="h-7 w-7" />
+          </button>
+        </div>
+
+        <div className="flex items-center gap-3">
+          <div className="relative flex items-center bg-[#242424] rounded-md h-9 px-3 w-56">
+            <Search className="h-4 w-4 text-[#b3b3b3] mr-2 shrink-0" />
+            <input
+              type="text"
+              placeholder="Search in Liked Songs"
+              value={searchTerm}
+              onChange={(e) => setSearchTerm(e.target.value)}
+              className="w-full bg-transparent text-xs text-white placeholder:text-[#b3b3b3] focus:outline-none"
+            />
+          </div>
+
+          <select
+            value={filterGenre}
+            onChange={(e) => setFilterGenre(e.target.value)}
+            className="enhanced-select h-9 text-xs"
+          >
+            <option value="all" className="bg-[#282828]">
+              All Genres
+            </option>
+            {genres.map((g) => (
+              <option key={g} value={g} className="bg-[#282828]">
+                {g}
+              </option>
+            ))}
+          </select>
+        </div>
+      </div>
+
+      {/* Spotify Borderless Tracklist Table */}
+      <div className="px-6 pb-8">
+        <div className="grid grid-cols-[32px_1fr_1fr_110px_72px] items-center gap-4 px-4 py-2 border-b border-white/10 text-xs font-medium text-[#b3b3b3] uppercase tracking-wider">
+          <span className="text-center">#</span>
+          <span>Title</span>
+          <span className="hidden md:block">Album</span>
+          <span className="hidden lg:block">Date added</span>
+          <span className="flex justify-end">
+            <Clock className="h-4 w-4" />
+          </span>
+        </div>
+
+        <div className="mt-2 space-y-0.5">
+          {filteredSongs.map((song, index) => {
+            const isActive = currentSong?.id === song.id;
+            return (
               <div
                 key={song.id}
-                className="flex items-center gap-4 p-4 bg-gradient-to-r from-spotify-light-gray/50 to-spotify-gray/50 rounded-xl hover:from-spotify-light-gray hover:to-spotify-gray transition-all duration-300 group cursor-pointer"
-                onClick={() => openDrawer({
-                  ...song,
-                  album: song.album || "Unknown Album",
-                  duration: song.duration
-                })}
+                onClick={() => handlePlaySong(song)}
+                className="group grid grid-cols-[32px_1fr_1fr_110px_72px] items-center gap-4 px-4 py-2 rounded-md hover:bg-white/10 transition-colors cursor-pointer"
               >
-                {/* Track Number */}
-                <div className="w-8 text-center text-spotify-text-gray text-sm">
-                  {index + 1}
-                </div>
-
-                {/* Cover Image */}
-                <div className="w-12 h-12 bg-spotify-light-gray rounded-lg flex items-center justify-center overflow-hidden">
-                  {song.coverImage ? (
-                    <img
-                      src={song.coverImage}
-                      alt={song.title}
-                      className="w-full h-full object-cover"
-                    />
-                  ) : (
-                    <Music className="h-6 w-6 text-white/70" />
-                  )}
-                </div>
-
-                {/* Song Info */}
-                <div className="flex-1 min-w-0">
-                  <h3 className="text-white font-medium truncate group-hover:text-gradient transition-all duration-300">
-                    {song.title}
-                  </h3>
-                  <p className="text-spotify-text-gray text-sm truncate">
-                    {song.artist}
-                    {song.album && ` • ${song.album}`}
-                  </p>
-                  <div className="flex items-center gap-2 mt-1">
-                    <span className="text-xs text-spotify-text-gray">
-                      Liked {formatDate(song.likedAt)}
-                    </span>
-                    {song.genre && (
-                      <>
-                        <span className="text-xs text-spotify-text-gray">
-                          •
-                        </span>
-                        <span className="text-xs text-spotify-text-gray">
-                          {song.genre}
-                        </span>
-                      </>
+                <div className="flex items-center justify-center">
+                  <span
+                    className={cn(
+                      "text-sm group-hover:hidden",
+                      isActive ? "text-[#1ed760] font-bold" : "text-[#b3b3b3]"
                     )}
+                  >
+                    {index + 1}
+                  </span>
+                  <span className="hidden group-hover:flex text-white">
+                    {isActive && isPlaying ? (
+                      <Pause className="h-4 w-4 fill-current text-[#1ed760]" />
+                    ) : (
+                      <Play className="h-4 w-4 fill-current" />
+                    )}
+                  </span>
+                </div>
+
+                <div className="flex items-center gap-3 min-w-0">
+                  <div
+                    className={cn(
+                      "w-10 h-10 rounded-[4px] bg-gradient-to-br shrink-0 flex items-center justify-center",
+                      song.gradient
+                    )}
+                  >
+                    <Music className="h-4 w-4 text-white/90" />
+                  </div>
+                  <div className="min-w-0">
+                    <p
+                      className={cn(
+                        "text-sm font-medium truncate",
+                        isActive ? "text-[#1ed760]" : "text-white"
+                      )}
+                    >
+                      {song.title}
+                    </p>
+                    <p className="text-xs text-[#b3b3b3] group-hover:text-white truncate">
+                      {song.artist}
+                    </p>
                   </div>
                 </div>
 
-                {/* Duration */}
-                <div className="text-spotify-text-gray text-sm">
-                  {Math.floor(song.duration / 60)}:
-                  {(song.duration % 60).toString().padStart(2, "0")}
-                </div>
+                <span className="hidden md:block text-sm text-[#b3b3b3] group-hover:text-white truncate">
+                  {song.album}
+                </span>
 
-                {/* Actions */}
-                <div className="flex items-center gap-2">
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    className="h-8 w-8 text-red-400 hover:text-red-300"
-                    onClick={() => handleUnlikeSong(song.id)}
+                <span className="hidden lg:block text-xs text-[#b3b3b3]">
+                  {song.likedAt}
+                </span>
+
+                <div className="flex items-center justify-end gap-3">
+                  <button
+                    type="button"
+                    onClick={(e) => handleUnlikeSong(e, song.id)}
+                    className="text-[#1ed760] hover:scale-110 transition-transform"
+                    title="Remove from Liked Songs"
                   >
                     <Heart className="h-4 w-4 fill-current" />
-                  </Button>
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    className="h-8 w-8 text-white/70 hover:text-white hover:bg-white/10"
-                  >
-                    <Play className="h-4 w-4" />
-                  </Button>
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    className="h-8 w-8 text-white/70 hover:text-white hover:bg-white/10"
-                  >
-                    <MoreVertical className="h-4 w-4" />
-                  </Button>
+                  </button>
+                  <span className="text-xs text-[#b3b3b3] tabular-nums">
+                    {Math.floor(song.duration / 60)}:
+                    {(song.duration % 60).toString().padStart(2, "0")}
+                  </span>
                 </div>
               </div>
-            ))}
+            );
+          })}
 
-            {filteredSongs.length === 0 && (
-              <div className="text-center py-12">
-                <Heart className="h-12 w-12 text-white/70 mx-auto mb-4" />
-                <h3 className="text-white text-lg font-medium mb-2">
-                  {searchTerm || filterGenre !== "all"
-                    ? "No songs found"
-                    : "No liked songs yet"}
-                </h3>
-                <p className="text-spotify-text-gray mb-4">
-                  {searchTerm || filterGenre !== "all"
-                    ? "Try adjusting your search or filter criteria"
-                    : "Start liking songs to see them here"}
-                </p>
-                {!searchTerm && filterGenre === "all" && (
-                  <Button variant="spotify">
-                    <Plus className="h-4 w-4 mr-2" />
-                    Discover Music
-                  </Button>
-                )}
-              </div>
-            )}
-          </div>
-        </CardContent>
-      </Card>
-      {/* Confirm Dialog */}
+          {filteredSongs.length === 0 && (
+            <div className="text-center py-16 text-[#b3b3b3]">
+              <Heart className="h-10 w-10 mx-auto mb-3 opacity-60" />
+              <p className="text-base font-bold text-white">No songs found</p>
+              <p className="text-sm mt-1">Try another search or genre filter.</p>
+            </div>
+          )}
+        </div>
+      </div>
+
       {ConfirmDialog}
     </div>
   );

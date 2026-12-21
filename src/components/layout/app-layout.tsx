@@ -5,28 +5,20 @@ import { Header } from "./header";
 import { MusicPlayer } from "@/components/ui/music-player";
 import { SidebarProvider } from "@/contexts/sidebar-context";
 import { ProfileProvider } from "@/contexts/profile-context";
-import { SongDrawerProvider } from "@/contexts/song-drawer-context";
+import { SongDrawerProvider, useSongDrawer } from "@/contexts/song-drawer-context";
 import { useMusicPlayer } from "@/contexts/music-player-context";
-import { useSongDrawer } from "@/contexts/song-drawer-context";
-import { usePathname } from "next/navigation";
-import { useMemo, useState } from "react";
-import { Button } from "@/components/ui/button";
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { useAuth } from "@/contexts/auth-context";
+import { usePathname, useRouter } from "next/navigation";
+import { useEffect, useMemo } from "react";
 import {
   X,
   Play,
   Pause,
   Heart,
-  Plus,
-  Share2,
-  Download,
   MoreHorizontal,
-  Clock,
-  Calendar,
   Music,
-  Users,
-  Eye,
-  MessageCircle,
+  Disc3,
+  Loader2,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -34,304 +26,257 @@ interface AppLayoutProps {
   children: React.ReactNode;
 }
 
-// Function to determine user type from pathname
 function getUserTypeFromPath(pathname: string): "admin" | "artist" | "user" {
   if (pathname.startsWith("/admin")) return "admin";
   if (pathname.startsWith("/artist")) return "artist";
-  if (pathname.startsWith("/user")) return "user";
-  return "user"; // default fallback
+  return "user";
 }
 
 function AppLayoutContent({
   children,
   userType,
 }: AppLayoutProps & { userType: "admin" | "artist" | "user" }) {
+  const router = useRouter();
+  const pathname = usePathname();
+  const { user, isAuthenticated, isLoading } = useAuth();
   const musicPlayer = useMusicPlayer();
-  const { isOpen: isDrawerOpen, currentSong, closeDrawer } = useSongDrawer();
-  const [isPlaying, setIsPlaying] = useState(false);
-  const [isLiked, setIsLiked] = useState(false);
+  const {
+    isOpen: isDrawerOpen,
+    currentSong: drawerSong,
+    openDrawer,
+    closeDrawer,
+  } = useSongDrawer();
 
-  const formatTime = (seconds: number) => {
-    const mins = Math.floor(seconds / 60);
-    const secs = Math.floor(seconds % 60);
-    return `${mins}:${secs.toString().padStart(2, "0")}`;
+  // Route Guard for protected workspaces (/admin/* and /artist/*)
+  const requiresAdmin = pathname.startsWith("/admin");
+  const requiresArtist = pathname.startsWith("/artist");
+  const isAuthorized = requiresAdmin
+    ? isAuthenticated && user?.role === "ADMIN"
+    : requiresArtist
+    ? isAuthenticated && (user?.role === "ARTIST" || user?.role === "ADMIN")
+    : true;
+
+  useEffect(() => {
+    if (isLoading) return;
+    if (requiresAdmin && !isAuthorized) {
+      router.replace("/admin/login");
+    } else if (requiresArtist && !isAuthorized) {
+      router.replace("/login");
+    }
+  }, [isLoading, requiresAdmin, requiresArtist, isAuthorized, router]);
+
+  if ((requiresAdmin || requiresArtist) && (isLoading || !isAuthorized)) {
+    return (
+      <div className="h-screen w-screen bg-black text-white flex flex-col items-center justify-center gap-3">
+        <Loader2 className="h-8 w-8 animate-spin text-[#1ed760]" />
+        <p className="text-sm text-[#b3b3b3]">Verifying access...</p>
+      </div>
+    );
+  }
+
+  const activeSong = drawerSong || musicPlayer.currentSong || {
+    id: "1",
+    title: "Summer Vibes",
+    artist: "John Doe",
+    album: "Summer Collection",
+    duration: 225,
+    coverUrl: "",
+    isLiked: true,
+    genre: "Pop",
+    playCount: 1250000,
+    lyrics:
+      "Summer vibes are calling me\nTo the beach where I want to be\nWaves are crashing on the shore\nThis is what I'm living for",
   };
 
-  const formatDate = (dateString?: string) => {
-    if (!dateString) return "Unknown";
-    return new Date(dateString).toLocaleDateString("en-US", {
-      year: "numeric",
-      month: "long",
-      day: "numeric",
-    });
+  const handleToggleNowPlaying = () => {
+    if (isDrawerOpen) {
+      closeDrawer();
+    } else {
+      openDrawer(activeSong);
+    }
   };
 
   const formatPlayCount = (count?: number) => {
-    if (!count) return "0";
+    if (!count) return "1.2M";
     if (count >= 1000000) return `${(count / 1000000).toFixed(1)}M`;
     if (count >= 1000) return `${(count / 1000).toFixed(1)}K`;
     return count.toString();
   };
 
   return (
-    <div className="flex h-screen bg-spotify-black">
-      {/* Sidebar - Only re-render when userType changes */}
-      <SharedSidebar userType={userType} />
+    <div className="h-screen w-screen bg-black text-white flex flex-col overflow-hidden">
+      {/* Row 1: Global Spotify Top Bar */}
+      <Header userType={userType} />
 
-      {/* Main Content */}
-      <div
-        className={`flex-1 flex flex-col overflow-hidden transition-all duration-300 ${
-          isDrawerOpen ? "mr-96" : "mr-0"
-        }`}
-      >
-        {/* Header - Only re-render when userType changes */}
-        <Header userType={userType} />
+      {/* Row 2: 3-Pane Floating Rounded Panels */}
+      <div className="flex-1 flex gap-2 px-2 min-h-0 overflow-hidden">
+        {/* Left Pane: Library / Workspace Sidebar */}
+        <SharedSidebar userType={userType} />
 
-        {/* Page Content - This will re-render on navigation */}
-        <main className="flex-1 overflow-y-auto pb-20">{children}</main>
-      </div>
+        {/* Center Pane: Main Scrollable Content */}
+        <main className="flex-1 bg-[#121212] rounded-lg overflow-y-auto min-w-0 relative">
+          {children}
+        </main>
 
-      {/* Music Player - Fixed at bottom */}
-      <div
-        className={`fixed bottom-0 left-0 right-0 transition-all duration-300 ${
-          isDrawerOpen ? "right-96" : "right-0"
-        }`}
-      >
-        <MusicPlayer
-          currentSong={musicPlayer.currentSong || undefined}
-          isPlaying={musicPlayer.isPlaying}
-          volume={musicPlayer.volume}
-          isMuted={musicPlayer.isMuted}
-          isShuffled={musicPlayer.isShuffled}
-          repeatMode={musicPlayer.repeatMode}
-          onPlayPause={musicPlayer.playPause}
-          onSkipNext={musicPlayer.skipNext}
-          onSkipPrevious={musicPlayer.skipPrevious}
-          onVolumeChange={musicPlayer.setVolume}
-          onMuteToggle={musicPlayer.toggleMute}
-          onShuffleToggle={musicPlayer.toggleShuffle}
-          onRepeatToggle={musicPlayer.toggleRepeat}
-          onLikeToggle={musicPlayer.toggleLike}
-          onSeek={musicPlayer.seekTo}
-          onExpand={() => console.log("Expand player")}
-          onQueueToggle={() => console.log("Toggle queue")}
-        />
-      </div>
-
-      {/* Song Detail Drawer */}
-      {isDrawerOpen && currentSong && (
-        <>
-          {/* Backdrop */}
-          <div
-            className="fixed inset-0 bg-black/50 backdrop-blur-sm z-40 transition-opacity duration-300"
-            onClick={closeDrawer}
-          />
-
-          {/* Drawer */}
-          <div className="fixed top-0 right-0 h-full w-96 bg-spotify-gray border-l border-spotify-light-gray/50 backdrop-blur-md z-50 transform transition-transform duration-300 ease-in-out">
-            {/* Header */}
-            <div className="flex items-center justify-between p-6 border-b border-spotify-light-gray/50">
-              <h2 className="text-white text-lg font-semibold">Now Playing</h2>
-              <Button
-                variant="ghost"
-                size="icon"
-                onClick={closeDrawer}
-                className="h-8 w-8 text-spotify-text-gray hover:text-white"
-              >
-                <X className="h-4 w-4" />
-              </Button>
+        {/* Right Pane: Docked Spotify "Now Playing View" */}
+        {isDrawerOpen && activeSong && (
+          <aside className="hidden lg:flex w-[320px] xl:w-[350px] bg-[#121212] rounded-lg flex-col shrink-0 overflow-hidden">
+            <div className="flex items-center justify-between px-4 py-3.5 shrink-0">
+              <span className="text-sm font-bold text-white truncate">
+                {activeSong.album || "Now Playing"}
+              </span>
+              <div className="flex items-center gap-1">
+                <button
+                  type="button"
+                  className="w-8 h-8 rounded-full text-[#b3b3b3] hover:text-white hover:bg-[#1f1f1f] flex items-center justify-center transition-colors"
+                >
+                  <MoreHorizontal className="h-4 w-4" />
+                </button>
+                <button
+                  type="button"
+                  onClick={closeDrawer}
+                  aria-label="Close Now Playing"
+                  className="w-8 h-8 rounded-full text-[#b3b3b3] hover:text-white hover:bg-[#1f1f1f] flex items-center justify-center transition-colors"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
             </div>
 
-            {/* Content */}
-            <div className="flex flex-col h-full overflow-y-auto">
-              {/* Album Art */}
-              <div className="p-6 flex justify-center">
-                <div className="relative">
-                  <Avatar className="w-64 h-64">
-                    <AvatarImage src={currentSong.coverUrl} />
-                    <AvatarFallback className="bg-gradient-to-br from-spotify-green to-spotify-green-hover text-black text-4xl font-bold">
-                      {currentSong.title.charAt(0).toUpperCase()}
-                    </AvatarFallback>
-                  </Avatar>
-                  {isPlaying && (
-                    <div className="absolute inset-0 bg-black/20 rounded-full flex items-center justify-center">
-                      <div className="w-8 h-8 bg-spotify-green rounded-full animate-pulse flex items-center justify-center">
-                        <Pause className="h-4 w-4 text-black" />
-                      </div>
-                    </div>
-                  )}
-                </div>
+            <div className="flex-1 overflow-y-auto px-4 pb-6 space-y-5">
+              <div className="aspect-square w-full rounded-lg overflow-hidden bg-gradient-to-br from-[#1db954] via-[#134e4a] to-[#121212] flex items-center justify-center shadow-xl">
+                {activeSong.coverUrl ? (
+                  <img
+                    src={activeSong.coverUrl}
+                    alt={activeSong.title}
+                    className="w-full h-full object-cover"
+                  />
+                ) : (
+                  <Music className="h-20 w-20 text-white/80" />
+                )}
               </div>
 
-              {/* Song Info */}
-              <div className="px-6 pb-6">
-                <h3 className="text-white text-2xl font-bold mb-2 line-clamp-2">
-                  {currentSong.title}
-                </h3>
-                <p className="text-spotify-text-gray text-lg mb-4 line-clamp-1">
-                  {currentSong.artist}
-                </p>
-                <p className="text-spotify-text-gray text-sm mb-6 line-clamp-1">
-                  {currentSong.album}
-                </p>
-
-                {/* Action Buttons */}
-                <div className="flex items-center gap-3 mb-6">
-                  <Button
-                    onClick={() => setIsPlaying(!isPlaying)}
-                    className="h-12 w-12 bg-spotify-green hover:bg-spotify-green-hover text-black rounded-full"
+              <div className="flex items-start justify-between gap-3">
+                <div className="min-w-0">
+                  <h3 className="text-xl font-bold text-white truncate">
+                    {activeSong.title}
+                  </h3>
+                  <p className="text-sm text-[#b3b3b3] truncate">
+                    {activeSong.artist}
+                  </p>
+                </div>
+                <div className="flex items-center gap-1.5 shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      musicPlayer.setCurrentSong(activeSong);
+                      musicPlayer.playPause();
+                    }}
+                    className="w-9 h-9 rounded-full bg-[#1ed760] hover:bg-[#3be477] text-black flex items-center justify-center transition-transform hover:scale-105"
                   >
-                    {isPlaying ? (
-                      <Pause className="h-5 w-5" />
+                    {musicPlayer.isPlaying ? (
+                      <Pause className="h-4 w-4 fill-current" />
                     ) : (
-                      <Play className="h-5 w-5 ml-0.5" />
+                      <Play className="h-4 w-4 fill-current ml-0.5" />
                     )}
-                  </Button>
-
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    onClick={() => setIsLiked(!isLiked)}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={musicPlayer.toggleLike}
                     className={cn(
-                      "h-10 w-10",
-                      isLiked
-                        ? "text-spotify-green hover:text-spotify-green-hover"
-                        : "text-spotify-text-gray hover:text-white"
+                      "w-9 h-9 rounded-full flex items-center justify-center transition-colors",
+                      activeSong.isLiked
+                        ? "text-[#1ed760]"
+                        : "text-[#b3b3b3] hover:text-white"
                     )}
                   >
                     <Heart
-                      className={cn("h-5 w-5", isLiked && "fill-current")}
+                      className={cn(
+                        "h-5 w-5",
+                        activeSong.isLiked && "fill-current"
+                      )}
                     />
-                  </Button>
-
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    className="h-10 w-10 text-spotify-text-gray hover:text-white"
-                  >
-                    <Plus className="h-5 w-5" />
-                  </Button>
-
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    className="h-10 w-10 text-spotify-text-gray hover:text-white"
-                  >
-                    <Share2 className="h-5 w-5" />
-                  </Button>
-
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    className="h-10 w-10 text-spotify-text-gray hover:text-white"
-                  >
-                    <Download className="h-5 w-5" />
-                  </Button>
-
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    className="h-10 w-10 text-spotify-text-gray hover:text-white"
-                  >
-                    <MoreHorizontal className="h-5 w-5" />
-                  </Button>
-                </div>
-
-                {/* Song Details */}
-                <div className="space-y-4">
-                  <div className="flex items-center gap-3 text-sm">
-                    <Clock className="h-4 w-4 text-spotify-text-gray" />
-                    <span className="text-spotify-text-gray">Duration:</span>
-                    <span className="text-white">
-                      {formatTime(currentSong.duration)}
-                    </span>
-                  </div>
-
-                  {currentSong.releaseDate && (
-                    <div className="flex items-center gap-3 text-sm">
-                      <Calendar className="h-4 w-4 text-spotify-text-gray" />
-                      <span className="text-spotify-text-gray">Released:</span>
-                      <span className="text-white">
-                        {formatDate(currentSong.releaseDate)}
-                      </span>
-                    </div>
-                  )}
-
-                  {currentSong.genre && (
-                    <div className="flex items-center gap-3 text-sm">
-                      <Music className="h-4 w-4 text-spotify-text-gray" />
-                      <span className="text-spotify-text-gray">Genre:</span>
-                      <span className="text-white">{currentSong.genre}</span>
-                    </div>
-                  )}
-
-                  {currentSong.playCount && (
-                    <div className="flex items-center gap-3 text-sm">
-                      <Eye className="h-4 w-4 text-spotify-text-gray" />
-                      <span className="text-spotify-text-gray">Plays:</span>
-                      <span className="text-white">
-                        {formatPlayCount(currentSong.playCount)}
-                      </span>
-                    </div>
-                  )}
-                </div>
-
-                {/* Lyrics Section */}
-                {currentSong.lyrics && (
-                  <div className="mt-8">
-                    <h4 className="text-white text-lg font-semibold mb-4 flex items-center gap-2">
-                      <MessageCircle className="h-5 w-5" />
-                      Lyrics
-                    </h4>
-                    <div className="bg-spotify-light-gray/50 rounded-lg p-4 max-h-48 overflow-y-auto">
-                      <p className="text-spotify-text-gray text-sm leading-relaxed whitespace-pre-line">
-                        {currentSong.lyrics}
-                      </p>
-                    </div>
-                  </div>
-                )}
-
-                {/* Similar Songs Section */}
-                <div className="mt-8">
-                  <h4 className="text-white text-lg font-semibold mb-4 flex items-center gap-2">
-                    <Users className="h-5 w-5" />
-                    Similar Songs
-                  </h4>
-                  <div className="space-y-3">
-                    {[1, 2, 3].map((i) => (
-                      <div
-                        key={i}
-                        className="flex items-center gap-3 p-3 rounded-lg hover:bg-spotify-light-gray/30 transition-colors cursor-pointer"
-                      >
-                        <Avatar className="w-10 h-10">
-                          <AvatarFallback className="bg-spotify-light-gray text-spotify-text-gray">
-                            {i}
-                          </AvatarFallback>
-                        </Avatar>
-                        <div className="flex-1 min-w-0">
-                          <p className="text-white text-sm font-medium truncate">
-                            Similar Song {i}
-                          </p>
-                          <p className="text-spotify-text-gray text-xs truncate">
-                            Similar Artist {i}
-                          </p>
-                        </div>
-                        <Button
-                          variant="ghost"
-                          size="icon"
-                          className="h-8 w-8 text-spotify-text-gray hover:text-white opacity-0 group-hover:opacity-100 transition-opacity"
-                        >
-                          <Play className="h-4 w-4" />
-                        </Button>
-                      </div>
-                    ))}
-                  </div>
+                  </button>
                 </div>
               </div>
+
+              <div className="rounded-lg bg-[#1f1f1f] overflow-hidden">
+                <div className="h-28 bg-gradient-to-br from-[#2d3a4b] to-[#121212] p-4 flex flex-col justify-between">
+                  <span className="text-xs font-bold text-white">
+                    About the artist
+                  </span>
+                  <div className="flex items-center gap-2">
+                    <Disc3 className="h-5 w-5 text-[#1ed760]" />
+                    <span className="text-base font-bold text-white">
+                      {activeSong.artist}
+                    </span>
+                  </div>
+                </div>
+                <div className="p-4 space-y-3">
+                  <div className="flex items-center justify-between">
+                    <span className="text-sm text-[#b3b3b3]">
+                      {formatPlayCount(activeSong.playCount)} monthly listeners
+                    </span>
+                    <button
+                      type="button"
+                      className="px-3.5 py-1 rounded-full border border-[#727272] hover:border-white text-xs font-bold text-white transition-colors"
+                    >
+                      Follow
+                    </button>
+                  </div>
+                  <p className="text-xs text-[#b3b3b3] leading-relaxed">
+                    {activeSong.genre
+                      ? `Featured ${activeSong.genre} artist on Sublime. Explore albums, curated playlists, and latest releases.`
+                      : "Featured artist on Sublime."}
+                  </p>
+                </div>
+              </div>
+
+              {activeSong.lyrics && (
+                <div className="rounded-lg bg-[#242424] p-4 space-y-2.5">
+                  <div className="flex items-center justify-between">
+                    <span className="text-sm font-bold text-white">Lyrics</span>
+                    <span className="text-[11px] font-semibold text-[#b3b3b3] uppercase tracking-wider">
+                      Preview
+                    </span>
+                  </div>
+                  <p className="text-sm text-white/90 leading-relaxed whitespace-pre-line font-medium">
+                    {activeSong.lyrics}
+                  </p>
+                </div>
+              )}
             </div>
-          </div>
-        </>
-      )}
+          </aside>
+        )}
+      </div>
+
+      {/* Row 3: Bottom Spotify Player Bar */}
+      <MusicPlayer
+        currentSong={activeSong}
+        isPlaying={musicPlayer.isPlaying}
+        volume={musicPlayer.volume}
+        isMuted={musicPlayer.isMuted}
+        isShuffled={musicPlayer.isShuffled}
+        repeatMode={musicPlayer.repeatMode}
+        isNowPlayingOpen={isDrawerOpen}
+        onPlayPause={() => {
+          if (!musicPlayer.currentSong) {
+            musicPlayer.setCurrentSong(activeSong);
+          }
+          musicPlayer.playPause();
+        }}
+        onSkipNext={musicPlayer.skipNext}
+        onSkipPrevious={musicPlayer.skipPrevious}
+        onVolumeChange={musicPlayer.setVolume}
+        onMuteToggle={musicPlayer.toggleMute}
+        onShuffleToggle={musicPlayer.toggleShuffle}
+        onRepeatToggle={musicPlayer.toggleRepeat}
+        onLikeToggle={musicPlayer.toggleLike}
+        onSeek={musicPlayer.seekTo}
+        onExpand={handleToggleNowPlaying}
+        onQueueToggle={handleToggleNowPlaying}
+        onNowPlayingToggle={handleToggleNowPlaying}
+      />
     </div>
   );
 }

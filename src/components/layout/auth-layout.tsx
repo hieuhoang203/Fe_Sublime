@@ -1,9 +1,8 @@
 "use client";
 
 import { ReactNode } from "react";
-import { Music, ArrowLeft } from "lucide-react";
+import { ArrowLeft } from "lucide-react";
 import Link from "next/link";
-import { Button } from "@/components/ui/button";
 import { Logo } from "@/components/ui/logo";
 
 interface AuthLayoutProps {
@@ -18,97 +17,43 @@ export function AuthLayout({
   backHref = "/",
 }: AuthLayoutProps) {
   return (
-    <div className="min-h-screen bg-gradient-to-br from-spotify-black via-spotify-gray to-spotify-black relative overflow-hidden flex flex-col">
-      {/* Background Effects */}
-      <div className="absolute inset-0">
-        {/* Animated Background Circles */}
-        <div className="absolute -top-40 -right-40 w-80 h-80 bg-spotify-green/10 rounded-full blur-3xl animate-pulse-slow"></div>
-        <div className="absolute -bottom-40 -left-40 w-80 h-80 bg-spotify-green/5 rounded-full blur-3xl animate-pulse-slow"></div>
-        <div className="absolute top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2 w-96 h-96 bg-spotify-green/5 rounded-full blur-3xl animate-pulse-slow"></div>
+    <div className="min-h-screen bg-gradient-to-b from-[#222222] via-[#121212] to-black text-white flex flex-col">
+      {/* Minimal Spotify Accounts Header */}
+      <header className="px-8 py-6 flex items-center justify-between">
+        <Link href="/">
+          <Logo size="md" showText={true} />
+        </Link>
 
-        {/* Floating Music Notes */}
-        <div className="absolute top-20 left-20 text-spotify-green/20 animate-bounce">
-          <Music className="h-8 w-8" />
-        </div>
-        <div
-          className="absolute top-40 right-32 text-spotify-green/15 animate-bounce"
-          style={{ animationDelay: "1s" }}
-        >
-          <Music className="h-6 w-6" />
-        </div>
-        <div
-          className="absolute bottom-32 left-32 text-spotify-green/20 animate-bounce"
-          style={{ animationDelay: "2s" }}
-        >
-          <Music className="h-10 w-10" />
-        </div>
-        <div
-          className="absolute bottom-20 right-20 text-spotify-green/15 animate-bounce"
-          style={{ animationDelay: "0.5s" }}
-        >
-          <Music className="h-7 w-7" />
-        </div>
-      </div>
-
-      {/* Header */}
-      <div className="relative z-10 p-6">
-        <div className="flex items-center justify-between">
-          {/* Logo */}
-          <Link href="/" className="group">
-            <Logo
-              size="lg"
-              showText={true}
-              className="group-hover:scale-105 transition-transform duration-300"
-            />
+        {showBackButton && (
+          <Link
+            href={backHref}
+            className="inline-flex items-center gap-2 text-sm font-semibold text-[#b3b3b3] hover:text-white transition-colors"
+          >
+            <ArrowLeft className="h-4 w-4" />
+            Back
           </Link>
+        )}
+      </header>
 
-          {/* Back Button */}
-          {showBackButton && (
-            <Button
-              variant="ghost"
-              asChild
-              className="text-white/70 hover:text-white hover:bg-white/10 transition-all duration-300"
-            >
-              <Link href={backHref} className="flex items-center gap-2">
-                <ArrowLeft className="h-4 w-4" />
-                Back to Home
-              </Link>
-            </Button>
-          )}
-        </div>
-      </div>
-
-      {/* Main Content */}
-      <div className="relative z-10 flex-1 flex items-start justify-center pt-8 pb-4 px-4">
+      {/* Centered Auth Card Container */}
+      <main className="flex-1 flex items-center justify-center px-4 py-6">
         {children}
-      </div>
+      </main>
 
-      {/* Footer */}
-      <div className="relative z-10 p-4 mt-auto">
-        <div className="text-center text-spotify-text-gray text-xs">
-          <p>© 2024 Sublime. Built with Next.js and Tailwind CSS.</p>
-          <div className="flex justify-center gap-4 mt-1">
-            <Link
-              href="/terms"
-              className="hover:text-white transition-colors duration-300"
-            >
-              Terms
-            </Link>
-            <Link
-              href="/privacy"
-              className="hover:text-white transition-colors duration-300"
-            >
-              Privacy
-            </Link>
-            <Link
-              href="/help"
-              className="hover:text-white transition-colors duration-300"
-            >
-              Help
-            </Link>
-          </div>
-        </div>
-      </div>
+      {/* Minimal Footer */}
+      <footer className="py-6 px-4 text-center text-xs text-[#a7a7a7]">
+        <p>
+          This site is protected by Sublime&apos;s{" "}
+          <Link href="/privacy" className="underline hover:text-white">
+            Privacy Policy
+          </Link>{" "}
+          and{" "}
+          <Link href="/terms" className="underline hover:text-white">
+            Terms of Service
+          </Link>
+          .
+        </p>
+      </footer>
     </div>
   );
 }

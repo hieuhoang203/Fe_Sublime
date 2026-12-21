@@ -1,40 +1,27 @@
 "use client";
 
-import { MainLayout } from "@/components/layout/main-layout";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
+import { useState } from "react";
+import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { PlaylistForm } from "@/components/forms/playlist-form";
+import { useConfirmDialog } from "@/components/ui/confirm-dialog";
 import {
   Music,
   Plus,
   Edit,
   Trash2,
   Play,
-  MoreVertical,
   Search,
-  Filter,
-  Users,
   Lock,
   Globe,
-  Clock,
-  Heart,
+  Users,
 } from "lucide-react";
-import { Input } from "@/components/ui/input";
-import { useState } from "react";
-import Link from "next/link";
-import { useConfirmDialog } from "@/components/ui/confirm-dialog";
+import { cn } from "@/lib/utils";
 
 interface Playlist {
   id: string;
   name: string;
   description?: string;
-  coverImage?: string;
   isPublic: boolean;
   isCollaborative: boolean;
   tags?: string[];
@@ -44,6 +31,7 @@ interface Playlist {
   updatedAt: string;
   owner: string;
   followers: number;
+  gradient: string;
 }
 
 export default function UserPlaylists() {
@@ -53,136 +41,109 @@ export default function UserPlaylists() {
   const [searchTerm, setSearchTerm] = useState("");
   const [filterType, setFilterType] = useState<string>("all");
 
-  // Mock data - replace with actual API calls
   const [playlists, setPlaylists] = useState<Playlist[]>([
     {
       id: "1",
       name: "My Favorites",
       description: "All my favorite songs in one place",
-      coverImage: "/api/placeholder/120/120",
       isPublic: true,
       isCollaborative: false,
-      tags: ["favorites", "pop", "rock"],
+      tags: ["favorites", "pop"],
       songCount: 24,
-      duration: "1:23:45",
+      duration: "1h 23m",
       createdAt: "2024-01-15",
       updatedAt: "2024-06-20",
       owner: "You",
       followers: 12,
+      gradient: "from-[#1db954] to-[#064e3b]",
     },
     {
       id: "2",
       name: "Workout Mix",
-      description: "High energy songs for my workouts",
-      coverImage: "/api/placeholder/120/120",
+      description: "High energy songs for workouts",
       isPublic: true,
       isCollaborative: true,
-      tags: ["workout", "energy", "motivation"],
+      tags: ["workout", "energy"],
       songCount: 18,
-      duration: "1:15:30",
+      duration: "1h 15m",
       createdAt: "2024-02-10",
       updatedAt: "2024-06-18",
       owner: "You",
       followers: 8,
+      gradient: "from-[#e13300] to-[#7c2d12]",
     },
     {
       id: "3",
       name: "Chill Vibes",
       description: "Relaxing music for quiet moments",
-      coverImage: "/api/placeholder/120/120",
       isPublic: false,
       isCollaborative: false,
-      tags: ["chill", "ambient", "relaxing"],
+      tags: ["chill", "ambient"],
       songCount: 32,
-      duration: "2:45:12",
+      duration: "2h 45m",
       createdAt: "2024-03-05",
       updatedAt: "2024-06-15",
       owner: "You",
       followers: 0,
+      gradient: "from-[#0d73ec] to-[#1e1b4b]",
     },
     {
       id: "4",
       name: "Party Hits",
       description: "The best party songs for any occasion",
-      coverImage: "/api/placeholder/120/120",
       isPublic: true,
       isCollaborative: true,
-      tags: ["party", "dance", "fun"],
+      tags: ["party", "dance"],
       songCount: 28,
-      duration: "1:52:18",
+      duration: "1h 52m",
       createdAt: "2024-04-12",
       updatedAt: "2024-06-22",
       owner: "You",
       followers: 25,
+      gradient: "from-[#c026d3] to-[#4c1d95]",
     },
   ]);
 
   const filteredPlaylists = playlists.filter((playlist) => {
     const matchesSearch =
       playlist.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      playlist.description?.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      playlist.tags?.some((tag) =>
-        tag.toLowerCase().includes(searchTerm.toLowerCase())
-      );
-
-    let matchesFilter = true;
-    if (filterType === "public") {
-      matchesFilter = playlist.isPublic;
-    } else if (filterType === "private") {
-      matchesFilter = !playlist.isPublic;
-    } else if (filterType === "collaborative") {
-      matchesFilter = playlist.isCollaborative;
-    }
-
-    return matchesSearch && matchesFilter;
+      playlist.description?.toLowerCase().includes(searchTerm.toLowerCase());
+    if (filterType === "public") return matchesSearch && playlist.isPublic;
+    if (filterType === "private") return matchesSearch && !playlist.isPublic;
+    if (filterType === "collaborative")
+      return matchesSearch && playlist.isCollaborative;
+    return matchesSearch;
   });
 
-  const handleAddPlaylist = () => {
-    setEditingPlaylist(null);
-    setShowPlaylistForm(true);
-  };
-
-  const handleEditPlaylist = (playlist: Playlist) => {
-    setEditingPlaylist(playlist);
-    setShowPlaylistForm(true);
-  };
-
   const handleDeletePlaylist = async (playlistId: string) => {
-    const confirmed = await confirm({
+    await confirm({
       title: "Delete Playlist",
       description:
         "Are you sure you want to delete this playlist? This action cannot be undone.",
       variant: "destructive",
       confirmText: "Delete",
       onConfirm: () => {
-        setPlaylists((prev) =>
-          prev.filter((playlist) => playlist.id !== playlistId)
-        );
+        setPlaylists((prev) => prev.filter((p) => p.id !== playlistId));
       },
     });
   };
 
   const handlePlaylistSubmit = (data: any) => {
     if (editingPlaylist) {
-      // Update existing playlist
       setPlaylists((prev) =>
-        prev.map((playlist) =>
-          playlist.id === editingPlaylist.id
-            ? { ...playlist, ...data }
-            : playlist
-        )
+        prev.map((p) => (p.id === editingPlaylist.id ? { ...p, ...data } : p))
       );
     } else {
-      // Add new playlist
       const newPlaylist: Playlist = {
         id: Date.now().toString(),
         ...data,
         songCount: 0,
-        duration: "0:00",
+        duration: "0m",
         createdAt: new Date().toISOString().split("T")[0],
         updatedAt: new Date().toISOString().split("T")[0],
         owner: "You",
         followers: 0,
+        gradient: "from-[#1db954] to-[#1e3a8a]",
       };
       setPlaylists((prev) => [newPlaylist, ...prev]);
     }
@@ -190,245 +151,144 @@ export default function UserPlaylists() {
     setEditingPlaylist(null);
   };
 
-  const formatDuration = (duration: string) => {
-    return duration;
-  };
-
   return (
-    <div className="p-6 space-y-6">
-      {/* Header */}
-      <div className="flex items-center justify-between">
+    <div className="px-6 py-6 space-y-6">
+      <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h1 className="text-3xl font-bold text-white">My Playlists</h1>
-          <p className="text-spotify-text-gray mt-2">
-            Organize your favorite music
+          <h1 className="text-3xl font-extrabold tracking-tight text-white">
+            Playlists
+          </h1>
+          <p className="text-sm text-[#b3b3b3] mt-1">
+            Create, organize, and share your collections
           </p>
         </div>
-        <Button onClick={handleAddPlaylist} variant="spotify">
-          <Plus className="h-4 w-4 mr-2" />
+        <Button
+          variant="spotify"
+          onClick={() => {
+            setEditingPlaylist(null);
+            setShowPlaylistForm(true);
+          }}
+        >
+          <Plus className="h-4 w-4 mr-1.5" />
           Create Playlist
         </Button>
       </div>
 
-      {/* Search and Filter */}
-      <Card className="bg-spotify-gray border-spotify-light-gray">
-        <CardContent className="p-4">
-          <div className="flex flex-col md:flex-row gap-4">
-            <div className="flex-1 relative">
-              <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-spotify-text-gray" />
-              <Input
-                placeholder="Search playlists, descriptions, or tags..."
-                value={searchTerm}
-                onChange={(e) => setSearchTerm(e.target.value)}
-                className="pl-10 pr-4 bg-spotify-light-gray border border-spotify-light-gray text-white placeholder:text-spotify-text-gray focus:border-spotify-green focus:ring-2 focus:ring-spotify-green/20"
-              />
-            </div>
-            <div className="flex gap-2">
-              <div className="custom-select-wrapper">
-                <select
-                  value={filterType}
-                  onChange={(e) => setFilterType(e.target.value)}
-                  className="enhanced-select"
-                >
-                  <option
-                    value="all"
-                    className="bg-spotify-light-gray text-white"
-                  >
-                    All Playlists
-                  </option>
-                  <option
-                    value="public"
-                    className="bg-spotify-light-gray text-white"
-                  >
-                    Public
-                  </option>
-                  <option
-                    value="private"
-                    className="bg-spotify-light-gray text-white"
-                  >
-                    Private
-                  </option>
-                  <option
-                    value="collaborative"
-                    className="bg-spotify-light-gray text-white"
-                  >
-                    Collaborative
-                  </option>
-                </select>
-              </div>
-              <Button variant="spotifySecondary" size="sm">
-                <Filter className="h-4 w-4 mr-2" />
-                Filter
-              </Button>
-            </div>
-          </div>
-        </CardContent>
-      </Card>
+      {/* Filter Pills + Search */}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex items-center gap-2">
+          {[
+            { id: "all", label: "All" },
+            { id: "public", label: "Public" },
+            { id: "private", label: "Private" },
+            { id: "collaborative", label: "Collaborative" },
+          ].map((f) => (
+            <button
+              key={f.id}
+              type="button"
+              onClick={() => setFilterType(f.id)}
+              className={cn(
+                "px-3.5 py-1.5 rounded-full text-sm font-medium transition-colors",
+                filterType === f.id
+                  ? "bg-white text-black"
+                  : "bg-[#232323] text-white hover:bg-[#2a2a2a]"
+              )}
+            >
+              {f.label}
+            </button>
+          ))}
+        </div>
 
-      {/* Playlists Grid */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
-        {filteredPlaylists.map((playlist) => (
-          <Card
-            key={playlist.id}
-            className="bg-spotify-gray border-spotify-light-gray hover:border-spotify-green/50 transition-all duration-300 group"
-          >
-            <CardContent className="p-0">
-              {/* Playlist Cover */}
-              <div className="relative">
-                <Link href={`/user/playlist/${playlist.id}`}>
-                  <div className="w-full h-48 bg-spotify-light-gray flex items-center justify-center overflow-hidden cursor-pointer">
-                    {playlist.coverImage ? (
-                      <img
-                        src={playlist.coverImage}
-                        alt={playlist.name}
-                        className="w-full h-full object-cover"
-                      />
-                    ) : (
-                      <Music className="h-16 w-16 text-spotify-text-gray" />
-                    )}
-                  </div>
-                </Link>
-
-                {/* Play Button Overlay */}
-                <div className="absolute inset-0 bg-black/50 opacity-0 group-hover:opacity-100 transition-opacity duration-300 flex items-center justify-center">
-                  <Button
-                    variant="spotify"
-                    size="icon"
-                    className="h-12 w-12 rounded-full"
-                  >
-                    <Play className="h-6 w-6" />
-                  </Button>
-                </div>
-
-                {/* Privacy Icons */}
-                <div className="absolute top-3 left-3 flex gap-1">
-                  {playlist.isPublic ? (
-                    <Globe className="h-4 w-4 text-spotify-green" />
-                  ) : (
-                    <Lock className="h-4 w-4 text-spotify-text-gray" />
-                  )}
-                  {playlist.isCollaborative && (
-                    <Users className="h-4 w-4 text-blue-400" />
-                  )}
-                </div>
-
-                {/* Actions Menu */}
-                <div className="absolute top-3 right-3">
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    className="h-8 w-8 text-white/70 hover:text-white hover:bg-black/30"
-                  >
-                    <MoreVertical className="h-4 w-4" />
-                  </Button>
-                </div>
-              </div>
-
-              {/* Playlist Info */}
-              <div className="p-4 space-y-3">
-                <div>
-                  <Link href={`/user/playlist/${playlist.id}`}>
-                    <h3 className="text-white font-bold text-lg truncate group-hover:text-gradient transition-all duration-300 cursor-pointer">
-                      {playlist.name}
-                    </h3>
-                  </Link>
-                  {playlist.description && (
-                    <p className="text-spotify-text-gray text-sm line-clamp-2 mt-1">
-                      {playlist.description}
-                    </p>
-                  )}
-                </div>
-
-                {/* Playlist Stats */}
-                <div className="flex items-center justify-between text-sm text-spotify-text-gray">
-                  <div className="flex items-center gap-4">
-                    <span className="flex items-center gap-1">
-                      <Music className="h-4 w-4" />
-                      {playlist.songCount} songs
-                    </span>
-                    <span className="flex items-center gap-1">
-                      <Clock className="h-4 w-4" />
-                      {formatDuration(playlist.duration)}
-                    </span>
-                  </div>
-                  {playlist.followers > 0 && (
-                    <span className="flex items-center gap-1">
-                      <Heart className="h-4 w-4" />
-                      {playlist.followers}
-                    </span>
-                  )}
-                </div>
-
-                {/* Tags */}
-                {playlist.tags && playlist.tags.length > 0 && (
-                  <div className="flex flex-wrap gap-1">
-                    {playlist.tags.slice(0, 3).map((tag, index) => (
-                      <span
-                        key={index}
-                        className="px-2 py-1 bg-spotify-light-gray text-white text-xs rounded-full"
-                      >
-                        {tag}
-                      </span>
-                    ))}
-                    {playlist.tags.length > 3 && (
-                      <span className="px-2 py-1 bg-spotify-light-gray text-spotify-text-gray text-xs rounded-full">
-                        +{playlist.tags.length - 3}
-                      </span>
-                    )}
-                  </div>
-                )}
-
-                {/* Actions */}
-                <div className="flex items-center justify-between pt-2">
-                  <div className="flex items-center gap-2">
-                    <Button
-                      variant="ghost"
-                      size="icon"
-                      className="h-8 w-8 text-spotify-text-gray hover:text-white"
-                      onClick={() => handleEditPlaylist(playlist)}
-                    >
-                      <Edit className="h-4 w-4" />
-                    </Button>
-                    <Button
-                      variant="ghost"
-                      size="icon"
-                      className="h-8 w-8 text-spotify-text-gray hover:text-red-400"
-                      onClick={() => handleDeletePlaylist(playlist.id)}
-                    >
-                      <Trash2 className="h-4 w-4" />
-                    </Button>
-                  </div>
-                  <span className="text-xs text-spotify-text-gray">
-                    Updated {new Date(playlist.updatedAt).toLocaleDateString()}
-                  </span>
-                </div>
-              </div>
-            </CardContent>
-          </Card>
-        ))}
-
-        {filteredPlaylists.length === 0 && (
-          <div className="col-span-full text-center py-12">
-            <Music className="h-12 w-12 text-spotify-text-gray mx-auto mb-4" />
-            <h3 className="text-white text-lg font-medium mb-2">
-              No playlists found
-            </h3>
-            <p className="text-spotify-text-gray mb-4">
-              {searchTerm || filterType !== "all"
-                ? "Try adjusting your search or filter criteria"
-                : "Start by creating your first playlist"}
-            </p>
-            {!searchTerm && filterType === "all" && (
-              <Button onClick={handleAddPlaylist} variant="spotify">
-                <Plus className="h-4 w-4 mr-2" />
-                Create Your First Playlist
-              </Button>
-            )}
-          </div>
-        )}
+        <div className="relative flex items-center bg-[#242424] rounded-full h-9 px-3.5 w-64">
+          <Search className="h-4 w-4 text-[#b3b3b3] mr-2 shrink-0" />
+          <input
+            type="text"
+            placeholder="Search playlists..."
+            value={searchTerm}
+            onChange={(e) => setSearchTerm(e.target.value)}
+            className="w-full bg-transparent text-xs text-white placeholder:text-[#b3b3b3] focus:outline-none"
+          />
+        </div>
       </div>
 
-      {/* Playlist Form Dialog */}
+      {/* Spotify Media Grid */}
+      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-3">
+        {filteredPlaylists.map((playlist) => (
+          <div
+            key={playlist.id}
+            className="group spotify-media-card flex flex-col justify-between"
+          >
+            <div>
+              <div className="relative aspect-square w-full mb-3 rounded-md overflow-hidden shadow-lg">
+                <Link href={`/user/playlist/${playlist.id}`}>
+                  <div
+                    className={cn(
+                      "w-full h-full bg-gradient-to-br flex items-center justify-center",
+                      playlist.gradient
+                    )}
+                  >
+                    <Music className="h-14 w-14 text-white/85" />
+                  </div>
+                </Link>
+                <Link
+                  href={`/user/playlist/${playlist.id}`}
+                  className="spotify-play-fab absolute bottom-2 right-2 opacity-0 translate-y-2 group-hover:opacity-100 group-hover:translate-y-0"
+                >
+                  <Play className="h-5 w-5 fill-current ml-0.5" />
+                </Link>
+              </div>
+
+              <Link href={`/user/playlist/${playlist.id}`}>
+                <h3 className="text-sm font-bold text-white truncate hover:underline">
+                  {playlist.name}
+                </h3>
+              </Link>
+              <p className="text-xs text-[#b3b3b3] line-clamp-2 mt-1">
+                {playlist.description || `${playlist.songCount} songs`}
+              </p>
+            </div>
+
+            <div className="flex items-center justify-between pt-3 mt-3 border-t border-white/[0.06] text-[#b3b3b3]">
+              <div className="flex items-center gap-1.5 text-[11px]">
+                {playlist.isPublic ? (
+                  <Globe className="h-3.5 w-3.5 text-[#1ed760]" />
+                ) : (
+                  <Lock className="h-3.5 w-3.5" />
+                )}
+                {playlist.isCollaborative && (
+                  <Users className="h-3.5 w-3.5 text-sky-400" />
+                )}
+                <span>
+                  {playlist.songCount} songs • {playlist.duration}
+                </span>
+              </div>
+
+              <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setEditingPlaylist(playlist);
+                    setShowPlaylistForm(true);
+                  }}
+                  className="p-1 hover:text-white"
+                  title="Edit"
+                >
+                  <Edit className="h-3.5 w-3.5" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleDeletePlaylist(playlist.id)}
+                  className="p-1 hover:text-[#f15e6c]"
+                  title="Delete"
+                >
+                  <Trash2 className="h-3.5 w-3.5" />
+                </button>
+              </div>
+            </div>
+          </div>
+        ))}
+      </div>
+
       <PlaylistForm
         open={showPlaylistForm}
         onOpenChange={setShowPlaylistForm}
@@ -437,7 +297,6 @@ export default function UserPlaylists() {
         loading={false}
       />
 
-      {/* Confirm Dialog */}
       {ConfirmDialog}
     </div>
   );

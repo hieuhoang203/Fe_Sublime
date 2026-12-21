@@ -11,74 +11,61 @@ interface LogoProps {
 
 const sizeClasses = {
   sm: "w-7 h-7",
-  md: "w-10 h-10",
-  lg: "w-12 h-12",
-  xl: "w-14 h-14",
-  "2xl": "w-20 h-20",
-  "3xl": "w-24 h-24",
+  md: "w-8 h-8",
+  lg: "w-10 h-10",
+  xl: "w-12 h-12",
+  "2xl": "w-14 h-14",
+  "3xl": "w-16 h-16",
+};
+
+const iconPixels = {
+  sm: 18,
+  md: 22,
+  lg: 26,
+  xl: 32,
+  "2xl": 38,
+  "3xl": 44,
 };
 
 const textSizeClasses = {
-  sm: "text-lg",
-  md: "text-xl",
-  lg: "text-2xl",
-  xl: "text-3xl",
-  "2xl": "text-4xl",
-  "3xl": "text-5xl",
+  sm: "text-base",
+  md: "text-lg",
+  lg: "text-xl",
+  xl: "text-2xl",
+  "2xl": "text-3xl",
+  "3xl": "text-4xl",
 };
 
 export function Logo({ size = "md", showText = true, className }: LogoProps) {
+  const px = iconPixels[size];
   return (
-    <div className={cn("flex items-center gap-3", className)}>
+    <div className={cn("flex items-center gap-2.5 select-none", className)}>
       <div
         className={cn(
-          "bg-gradient-to-br from-gray-900 to-purple-900 rounded-full flex items-center justify-center shadow-lg transition-all duration-300 hover:scale-110 hover:shadow-yellow-300/20",
+          "bg-[#1ed760] rounded-full flex items-center justify-center shrink-0 transition-transform duration-150 hover:scale-105",
           sizeClasses[size]
         )}
       >
         <Image
           src="/logo.png"
           alt="Sublime Logo"
-          width={
-            size === "sm"
-              ? 20
-              : size === "md"
-              ? 26
-              : size === "lg"
-              ? 32
-              : size === "xl"
-              ? 38
-              : size === "2xl"
-              ? 50
-              : size === "3xl"
-              ? 62
-              : 26
-          }
-          height={
-            size === "sm"
-              ? 20
-              : size === "md"
-              ? 26
-              : size === "lg"
-              ? 32
-              : size === "xl"
-              ? 38
-              : size === "2xl"
-              ? 50
-              : size === "3xl"
-              ? 62
-              : 26
-          }
-          className="text-black object-contain"
+          width={px}
+          height={px}
+          className="object-contain"
           quality={100}
           priority
         />
       </div>
 
       {showText && (
-        <h1 className={cn("font-bold text-gradient", textSizeClasses[size])}>
+        <span
+          className={cn(
+            "font-bold tracking-tight text-white",
+            textSizeClasses[size]
+          )}
+        >
           Sublime
-        </h1>
+        </span>
       )}
     </div>
   );

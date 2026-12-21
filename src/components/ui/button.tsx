@@ -5,31 +5,31 @@ import { cva, type VariantProps } from "class-variance-authority";
 import { cn } from "@/lib/utils";
 
 const buttonVariants = cva(
-  "inline-flex items-center justify-center whitespace-nowrap rounded-md text-sm font-medium ring-offset-background transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50",
+  "inline-flex items-center justify-center whitespace-nowrap rounded-full text-sm font-semibold transition-all duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70 disabled:pointer-events-none disabled:opacity-50",
   {
     variants: {
       variant: {
-        default: "bg-primary text-primary-foreground hover:bg-primary/90",
+        default: "bg-white text-black hover:bg-white/90 hover:scale-[1.02]",
         destructive:
-          "bg-destructive text-white hover:bg-destructive/90 font-bold",
+          "bg-[#f15e6c] text-white hover:bg-[#e24b5a] font-bold",
         outline:
-          "border border-input bg-background hover:bg-accent hover:text-accent-foreground",
+          "border border-[#727272] bg-transparent text-white hover:border-white hover:bg-white/5",
         secondary:
-          "bg-secondary text-secondary-foreground hover:bg-secondary/80",
-        ghost: "hover:bg-accent hover:text-accent-foreground",
-        link: "text-primary underline-offset-4 hover:underline",
+          "bg-[#242424] text-white hover:bg-[#2a2a2a]",
+        ghost: "rounded-md hover:bg-white/10 text-[#b3b3b3] hover:text-white",
+        link: "text-[#b3b3b3] underline-offset-4 hover:underline hover:text-white",
         spotify:
-          "bg-spotify-green hover:bg-spotify-green-hover text-black font-bold rounded-full transition-colors duration-200",
+          "bg-[#1ed760] hover:bg-[#3be477] hover:scale-[1.03] active:scale-[0.98] text-black font-bold rounded-full",
         spotifySecondary:
-          "bg-transparent border border-white/20 hover:border-white text-white font-bold rounded-full transition-colors duration-200",
+          "bg-transparent border border-[#727272] hover:border-white hover:scale-[1.02] text-white font-bold rounded-full",
         warning:
-          "bg-yellow-500 hover:bg-yellow-600 text-white font-bold rounded-full transition-colors duration-200",
+          "bg-amber-500 hover:bg-amber-400 text-black font-bold rounded-full",
       },
       size: {
-        default: "h-10 px-4 py-2",
-        sm: "h-9 rounded-md px-3",
-        lg: "h-11 rounded-md px-8",
-        icon: "h-10 w-10",
+        default: "h-10 px-5 py-2",
+        sm: "h-8 px-4 text-xs",
+        lg: "h-12 px-8 text-base",
+        icon: "h-9 w-9 rounded-full",
       },
     },
     defaultVariants: {

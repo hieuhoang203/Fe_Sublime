@@ -1,56 +1,31 @@
 "use client";
 
-import { MainLayout } from "@/components/layout/main-layout";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
+import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { useSongDrawer } from "@/contexts/song-drawer-context";
+import { useMusicPlayer } from "@/contexts/music-player-context";
 import {
   Music,
   Album,
   Users,
   TrendingUp,
   Play,
-  Heart,
-  Download,
+  Upload,
+  Disc3,
+  BarChart3,
+  ArrowUpRight,
 } from "lucide-react";
+import { cn } from "@/lib/utils";
 
 export default function ArtistDashboard() {
   const { openDrawer } = useSongDrawer();
+  const { setCurrentSong, setIsPlaying } = useMusicPlayer();
+
   const stats = [
-    {
-      title: "Total Songs",
-      value: "24",
-      change: "+3 this month",
-      icon: Music,
-      color: "text-green-400",
-    },
-    {
-      title: "Total Albums",
-      value: "3",
-      change: "+1 this month",
-      icon: Album,
-      color: "text-blue-400",
-    },
-    {
-      title: "Followers",
-      value: "12,543",
-      change: "+234 this week",
-      icon: Users,
-      color: "text-purple-400",
-    },
-    {
-      title: "Total Plays",
-      value: "1.2M",
-      change: "+15% this month",
-      icon: Play,
-      color: "text-orange-400",
-    },
+    { title: "Monthly Listeners", value: "1.2M", change: "+15.4%", icon: Play },
+    { title: "Followers", value: "12,543", change: "+234 this week", icon: Users },
+    { title: "Published Songs", value: "24", change: "+3 this month", icon: Music },
+    { title: "Albums", value: "3", change: "+1 this month", icon: Album },
   ];
 
   const recentSongs = [
@@ -61,12 +36,13 @@ export default function ArtistDashboard() {
       plays: "45,234",
       status: "Published",
       artist: "You",
-      duration: 225, // 3:45 in seconds
+      duration: 225,
       coverUrl: "",
       isLiked: false,
       releaseDate: "2024-06-15",
       genre: "Pop",
       playCount: 45234,
+      gradient: "from-[#1db954] to-[#064e3b]",
       lyrics:
         "Summer vibes are calling me\nTo the beach where I want to be\nWaves are crashing on the shore\nThis is what I'm living for",
     },
@@ -77,14 +53,13 @@ export default function ArtistDashboard() {
       plays: "32,156",
       status: "Published",
       artist: "You",
-      duration: 252, // 4:12 in seconds
+      duration: 252,
       coverUrl: "",
       isLiked: true,
       releaseDate: "2024-05-20",
       genre: "Electronic",
       playCount: 32156,
-      lyrics:
-        "In the midnight hour\nWhen the world is still\nI close my eyes and dream\nOf a love that's real",
+      gradient: "from-[#6366f1] to-[#1e1b4b]",
     },
     {
       id: "3",
@@ -93,14 +68,13 @@ export default function ArtistDashboard() {
       plays: "28,901",
       status: "Pending",
       artist: "You",
-      duration: 208, // 3:28 in seconds
+      duration: 208,
       coverUrl: "",
       isLiked: false,
       releaseDate: "2024-07-01",
       genre: "Indie",
       playCount: 28901,
-      lyrics:
-        "A new beginning starts today\nWith every step I find my way\nThe past is gone, the future's bright\nI'm ready for this new light",
+      gradient: "from-[#f59e0b] to-[#78350f]",
     },
     {
       id: "4",
@@ -109,226 +83,200 @@ export default function ArtistDashboard() {
       plays: "67,432",
       status: "Published",
       artist: "You",
-      duration: 235, // 3:55 in seconds
+      duration: 235,
       coverUrl: "",
       isLiked: true,
       releaseDate: "2024-04-10",
       genre: "Hip-Hop",
       playCount: 67432,
-      lyrics:
-        "City lights shining bright\nIn the urban jungle tonight\nConcrete dreams and neon signs\nThis is where my story begins",
+      gradient: "from-[#ec4899] to-[#4c0519]",
     },
   ];
 
   const topAlbums = [
-    {
-      id: 1,
-      name: "Summer Collection",
-      songs: 8,
-      plays: "234,567",
-      cover: "🎵",
-    },
-    { id: 2, name: "Night Songs", songs: 6, plays: "189,234", cover: "🌙" },
-    { id: 3, name: "Fresh Start", songs: 10, plays: "156,789", cover: "🌅" },
+    { id: 1, name: "Summer Collection", songs: 8, plays: "234,567", gradient: "from-[#1db954] to-[#064e3b]" },
+    { id: 2, name: "Night Songs", songs: 6, plays: "189,234", gradient: "from-[#4f46e5] to-[#1e1b4b]" },
+    { id: 3, name: "Fresh Start", songs: 10, plays: "156,789", gradient: "from-[#d97706] to-[#451a03]" },
   ];
 
   return (
-    <div className="p-6 space-y-6">
-      {/* Header */}
-      <div className="flex items-center justify-between">
+    <div className="min-h-full bg-gradient-to-b from-[#1e3a3a]/50 via-[#121212] to-[#121212] bg-[length:100%_280px] bg-no-repeat px-6 py-6 space-y-8">
+      {/* Studio Header */}
+      <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className="text-3xl font-bold text-white">Artist Dashboard</h1>
-          <p className="text-spotify-text-gray mt-2">
-            Manage your music and track your success
-          </p>
+          <span className="text-xs font-bold uppercase tracking-wider text-[#1ed760]">
+            Sublime for Artists
+          </span>
+          <h1 className="text-3xl sm:text-4xl font-black tracking-tight text-white mt-1">
+            Artist Overview
+          </h1>
         </div>
-        <div className="flex gap-3">
+        <div className="flex items-center gap-3">
           <Button variant="spotifySecondary" size="sm" asChild>
-            <a href="/artist/upload">
-              <Download className="h-4 w-4 mr-2" />
-              Upload Music
-            </a>
+            <Link href="/artist/songs">Manage Catalog</Link>
           </Button>
           <Button variant="spotify" size="sm" asChild>
-            <a href="/artist/songs">
-              <Music className="h-4 w-4 mr-2" />
-              Manage Songs
-            </a>
+            <Link href="/artist/upload">
+              <Upload className="h-4 w-4 mr-1.5" />
+              Upload Track
+            </Link>
           </Button>
         </div>
       </div>
 
-      {/* Stats Grid */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-        {stats.map((stat, index) => (
-          <Card
+      {/* KPI Metrics */}
+      <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        {stats.map((stat) => (
+          <div
             key={stat.title}
-            className="spotify-card-enhanced hover-lift hover-glow animate-fade-in-up"
-            style={{ animationDelay: `${index * 0.1}s` }}
+            className="bg-[#181818] hover:bg-[#202020] border border-white/[0.06] rounded-lg p-5 transition-colors"
           >
-            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-              <CardTitle className="text-sm font-medium text-spotify-text-gray">
+            <div className="flex items-center justify-between text-[#b3b3b3] mb-3">
+              <span className="text-xs font-semibold uppercase tracking-wider">
                 {stat.title}
-              </CardTitle>
-              <stat.icon
-                className={`h-5 w-5 ${stat.color} group-hover:scale-110 transition-transform duration-300`}
-              />
-            </CardHeader>
-            <CardContent>
-              <div className="text-3xl font-bold text-white mb-2">
-                {stat.value}
-              </div>
-              <p className="text-sm text-green-400 flex items-center gap-2 font-medium">
-                <TrendingUp className="h-4 w-4" />
-                {stat.change}
-              </p>
-            </CardContent>
-          </Card>
-        ))}
-      </div>
-
-      {/* Recent Songs and Top Albums */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        {/* Recent Songs */}
-        <Card className="spotify-card-glass hover-lift animate-fade-in-up">
-          <CardHeader>
-            <CardTitle className="text-white text-xl font-bold">
-              Recent Songs
-            </CardTitle>
-            <CardDescription className="text-spotify-text-gray text-base">
-              Your latest uploads
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            <div className="space-y-4">
-              {recentSongs.map((song, index) => (
-                <div
-                  key={song.id}
-                  className="flex items-center justify-between p-4 bg-gradient-to-r from-spotify-light-gray/50 to-spotify-gray/50 rounded-xl hover:from-spotify-light-gray hover:to-spotify-gray transition-all duration-300 group animate-slide-in-left cursor-pointer"
-                  style={{ animationDelay: `${index * 0.1}s` }}
-                  onClick={() => openDrawer(song)}
-                >
-                  <div className="flex-1">
-                    <p className="text-sm font-bold text-white group-hover:text-gradient transition-all duration-300">
-                      {song.title}
-                    </p>
-                    <p className="text-xs text-spotify-text-gray group-hover:text-white transition-colors duration-300">
-                      {song.album}
-                    </p>
-                  </div>
-                  <div className="flex items-center gap-4">
-                    <span className="text-xs text-spotify-text-gray group-hover:text-white transition-colors duration-300 font-medium">
-                      {song.plays} plays
-                    </span>
-                    <span
-                      className={`text-xs px-3 py-1 rounded-full font-medium ${
-                        song.status === "Published"
-                          ? "bg-green-500/20 text-green-400 border border-green-500/30"
-                          : "bg-yellow-500/20 text-yellow-400 border border-yellow-500/30"
-                      }`}
-                    >
-                      {song.status}
-                    </span>
-                  </div>
-                </div>
-              ))}
+              </span>
+              <stat.icon className="h-4 w-4 text-[#1ed760]" />
             </div>
-          </CardContent>
-        </Card>
+            <div className="text-3xl font-extrabold text-white tracking-tight">
+              {stat.value}
+            </div>
+            <div className="mt-2 flex items-center gap-1.5 text-xs font-semibold text-[#1ed760]">
+              <TrendingUp className="h-3.5 w-3.5" />
+              <span>{stat.change}</span>
+            </div>
+          </div>
+        ))}
+      </section>
+
+      {/* Main Split: Top Tracks + Top Releases */}
+      <div className="grid grid-cols-1 lg:grid-cols-5 gap-6">
+        {/* Recent Releases Track Table */}
+        <section className="lg:col-span-3 bg-[#181818] border border-white/[0.06] rounded-lg p-5 space-y-4">
+          <div className="flex items-center justify-between">
+            <h2 className="text-lg font-bold text-white">Your tracks</h2>
+            <Link
+              href="/artist/songs"
+              className="text-xs font-bold text-[#b3b3b3] hover:text-white hover:underline"
+            >
+              See all
+            </Link>
+          </div>
+
+          <div className="space-y-1">
+            {recentSongs.map((song, idx) => (
+              <div
+                key={song.id}
+                onClick={() => {
+                  setCurrentSong(song);
+                  setIsPlaying(true);
+                  openDrawer(song);
+                }}
+                className="group flex items-center gap-3.5 px-3 py-2.5 rounded-md hover:bg-white/10 transition-colors cursor-pointer"
+              >
+                <span className="w-5 text-center text-xs text-[#b3b3b3]">
+                  {idx + 1}
+                </span>
+                <div
+                  className={cn(
+                    "w-10 h-10 rounded-[4px] bg-gradient-to-br shrink-0 flex items-center justify-center",
+                    song.gradient
+                  )}
+                >
+                  <Music className="h-4 w-4 text-white" />
+                </div>
+                <div className="min-w-0 flex-1">
+                  <p className="text-sm font-medium text-white truncate">
+                    {song.title}
+                  </p>
+                  <p className="text-xs text-[#b3b3b3] truncate">{song.album}</p>
+                </div>
+                <span className="text-xs text-[#b3b3b3] tabular-nums hidden sm:block">
+                  {song.plays} plays
+                </span>
+                <span
+                  className={cn(
+                    "text-[11px] font-bold px-2.5 py-0.5 rounded-full",
+                    song.status === "Published"
+                      ? "bg-[#1ed760]/15 text-[#1ed760]"
+                      : "bg-amber-500/15 text-amber-400"
+                  )}
+                >
+                  {song.status}
+                </span>
+              </div>
+            ))}
+          </div>
+        </section>
 
         {/* Top Albums */}
-        <Card className="spotify-card-glass hover-lift animate-fade-in-up">
-          <CardHeader>
-            <CardTitle className="text-white text-xl font-bold">
-              Top Albums
-            </CardTitle>
-            <CardDescription className="text-spotify-text-gray text-base">
-              Your most popular albums
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            <div className="space-y-4">
-              {topAlbums.map((album, index) => (
+        <section className="lg:col-span-2 bg-[#181818] border border-white/[0.06] rounded-lg p-5 space-y-4">
+          <div className="flex items-center justify-between">
+            <h2 className="text-lg font-bold text-white">Top releases</h2>
+            <Link
+              href="/artist/albums"
+              className="text-xs font-bold text-[#b3b3b3] hover:text-white hover:underline"
+            >
+              Manage
+            </Link>
+          </div>
+
+          <div className="space-y-2">
+            {topAlbums.map((alb) => (
+              <Link
+                key={alb.id}
+                href="/artist/albums"
+                className="flex items-center gap-3.5 p-2.5 rounded-md hover:bg-white/10 transition-colors"
+              >
                 <div
-                  key={album.id}
-                  className="flex items-center gap-4 p-4 bg-gradient-to-r from-spotify-light-gray/50 to-spotify-gray/50 rounded-xl hover:from-spotify-light-gray hover:to-spotify-gray transition-all duration-300 group animate-slide-in-left"
-                  style={{ animationDelay: `${index * 0.1}s` }}
+                  className={cn(
+                    "w-12 h-12 rounded-[4px] bg-gradient-to-br shrink-0 flex items-center justify-center shadow",
+                    alb.gradient
+                  )}
                 >
-                  <div className="text-3xl group-hover:scale-110 transition-transform duration-300">
-                    {album.cover}
-                  </div>
-                  <div className="flex-1">
-                    <p className="text-sm font-bold text-white group-hover:text-gradient transition-all duration-300">
-                      {album.name}
-                    </p>
-                    <p className="text-xs text-spotify-text-gray group-hover:text-white transition-colors duration-300">
-                      {album.songs} songs
-                    </p>
-                  </div>
-                  <div className="text-right">
-                    <p className="text-sm font-bold text-white group-hover:text-gradient transition-all duration-300">
-                      {album.plays}
-                    </p>
-                    <p className="text-xs text-spotify-text-gray group-hover:text-white transition-colors duration-300">
-                      total plays
-                    </p>
-                  </div>
+                  <Disc3 className="h-5 w-5 text-white" />
                 </div>
-              ))}
-            </div>
-          </CardContent>
-        </Card>
+                <div className="min-w-0 flex-1">
+                  <p className="text-sm font-semibold text-white truncate">
+                    {alb.name}
+                  </p>
+                  <p className="text-xs text-[#b3b3b3]">{alb.songs} tracks</p>
+                </div>
+                <div className="text-right">
+                  <p className="text-sm font-bold text-white tabular-nums">
+                    {alb.plays}
+                  </p>
+                  <p className="text-[11px] text-[#b3b3b3]">streams</p>
+                </div>
+              </Link>
+            ))}
+          </div>
+        </section>
       </div>
 
-      {/* Quick Actions */}
-      <Card className="bg-spotify-gray border-spotify-light-gray">
-        <CardHeader>
-          <CardTitle className="text-white">Quick Actions</CardTitle>
-          <CardDescription className="text-spotify-text-gray">
-            Common tasks for artists
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-            <a
-              href="/artist/upload"
-              className="p-4 bg-spotify-light-gray hover:bg-spotify-hover rounded-lg transition-colors text-left block"
-            >
-              <Music className="h-6 w-6 text-green-400 mb-2" />
-              <p className="text-sm font-medium text-white">Upload Music</p>
-              <p className="text-xs text-spotify-text-gray">Add new music</p>
-            </a>
-            <a
-              href="/artist/songs"
-              className="p-4 bg-spotify-light-gray hover:bg-spotify-hover rounded-lg transition-colors text-left block"
-            >
-              <Music className="h-6 w-6 text-blue-400 mb-2" />
-              <p className="text-sm font-medium text-white">Manage Songs</p>
-              <p className="text-xs text-spotify-text-gray">Edit your tracks</p>
-            </a>
-            <a
-              href="/artist/albums"
-              className="p-4 bg-spotify-light-gray hover:bg-spotify-hover rounded-lg transition-colors text-left block"
-            >
-              <Album className="h-6 w-6 text-purple-400 mb-2" />
-              <p className="text-sm font-medium text-white">Manage Albums</p>
-              <p className="text-xs text-spotify-text-gray">
-                Organize your songs
-              </p>
-            </a>
-            <a
-              href="/artist/analytics"
-              className="p-4 bg-spotify-light-gray hover:bg-spotify-hover rounded-lg transition-colors text-left block"
-            >
-              <TrendingUp className="h-6 w-6 text-orange-400 mb-2" />
-              <p className="text-sm font-medium text-white">View Analytics</p>
-              <p className="text-xs text-spotify-text-gray">
-                Track performance
-              </p>
-            </a>
-          </div>
-        </CardContent>
-      </Card>
+      {/* Quick Studio Shortcuts */}
+      <section className="grid grid-cols-2 lg:grid-cols-4 gap-3 pb-4">
+        {[
+          { title: "Upload Music", desc: "Publish a new single", href: "/artist/upload", icon: Upload },
+          { title: "My Songs", desc: "Edit metadata & lyrics", href: "/artist/songs", icon: Music },
+          { title: "My Albums", desc: "Organize discography", href: "/artist/albums", icon: Album },
+          { title: "Analytics", desc: "Audience & stream trends", href: "/artist/analytics", icon: BarChart3 },
+        ].map((item) => (
+          <Link
+            key={item.title}
+            href={item.href}
+            className="group bg-[#181818] hover:bg-[#242424] border border-white/[0.06] rounded-lg p-4 transition-colors flex flex-col justify-between gap-3"
+          >
+            <div className="flex items-center justify-between">
+              <item.icon className="h-5 w-5 text-[#1ed760]" />
+              <ArrowUpRight className="h-4 w-4 text-[#b3b3b3] group-hover:text-white transition-colors" />
+            </div>
+            <div>
+              <p className="text-sm font-bold text-white">{item.title}</p>
+              <p className="text-xs text-[#b3b3b3] mt-0.5">{item.desc}</p>
+            </div>
+          </Link>
+        ))}
+      </section>
     </div>
   );
 }

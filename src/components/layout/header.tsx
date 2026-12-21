@@ -1,85 +1,261 @@
 "use client";
 
-import { Search, Bell, User, Menu } from "lucide-react";
-import { Input } from "@/components/ui/input";
+import { useState, useRef, useEffect } from "react";
+import {
+  Search,
+  Bell,
+  Home,
+  ChevronLeft,
+  ChevronRight,
+  Disc3,
+  LogOut,
+  Settings,
+  Mic2,
+  ShieldCheck,
+  Headphones,
+} from "lucide-react";
+import { useAuth } from "@/contexts/auth-context";
+import { useRouter, usePathname } from "next/navigation";
+import { Logo } from "@/components/ui/logo";
 import { Button } from "@/components/ui/button";
-import { useSidebar } from "@/contexts/sidebar-context";
-import { useProfile } from "@/contexts/profile-context";
-import { useRouter } from "next/navigation";
+import Link from "next/link";
+import { cn } from "@/lib/utils";
 
 interface HeaderProps {
   userType: "admin" | "artist" | "user";
 }
 
 export function Header({ userType }: HeaderProps) {
-  const { toggleSidebar } = useSidebar();
-  const { profile } = useProfile();
+  const { user, isAuthenticated, logout } = useAuth();
   const router = useRouter();
+  const pathname = usePathname();
+  const [query, setQuery] = useState("");
+  const [menuOpen, setMenuOpen] = useState(false);
+  const menuRef = useRef<HTMLDivElement>(null);
 
-  const handleProfileClick = () => {
-    router.push(`/${userType}/settings`);
+  const isHome = pathname === "/" || pathname === `/${userType}`;
+
+  useEffect(() => {
+    const handleClickOutside = (e: MouseEvent) => {
+      if (menuRef.current && !menuRef.current.contains(e.target as Node)) {
+        setMenuOpen(false);
+      }
+    };
+    document.addEventListener("mousedown", handleClickOutside);
+    return () => document.removeEventListener("mousedown", handleClickOutside);
+  }, []);
+
+  const handleSearchSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (userType === "user") {
+      router.push(
+        query.trim()
+          ? `/user/search?q=${encodeURIComponent(query.trim())}`
+          : "/user/search"
+      );
+    }
   };
 
+  const handleLogout = () => {
+    setMenuOpen(false);
+    const wasAdmin = user?.role === "ADMIN" || pathname.startsWith("/admin");
+    logout();
+    router.push(wasAdmin ? "/admin/login" : "/");
+  };
+
+  const displayName = user
+    ? user.stageName || `${user.firstName} ${user.lastName}`.trim()
+    : "Guest";
+
+  const initials = displayName
+    .split(" ")
+    .map((w) => w[0])
+    .join("")
+    .slice(0, 2)
+    .toUpperCase();
+
   return (
-    <header className="bg-spotify-gray/30 backdrop-blur-md border-b border-spotify-light-gray/50 shadow-xl">
-      <div className="flex items-center justify-between px-6 py-4">
-        {/* Menu Toggle Button */}
-        <Button
-          variant="ghost"
-          size="icon"
-          onClick={toggleSidebar}
-          className="mr-4 text-spotify-text-gray hover:text-white hover:bg-spotify-light-gray/50"
+    <header className="h-16 shrink-0 bg-black px-3 flex items-center justify-between gap-4 relative z-30">
+      {/* Left: Brand + History Navigation */}
+      <div className="flex items-center gap-3 min-w-[180px]">
+        <Link href={userType === "admin" ? "/admin" : userType === "artist" ? "/artist" : "/"} className="pl-1.5 shrink-0">
+          <Logo size="md" showText={true} />
+        </Link>
+
+        <div className="hidden sm:flex items-center gap-1.5 ml-2">
+          <button
+            type="button"
+            onClick={() => router.back()}
+            aria-label="Go back"
+            className="w-8 h-8 rounded-full bg-[#121212] hover:bg-[#1f1f1f] text-[#b3b3b3] hover:text-white flex items-center justify-center transition-colors"
+          >
+            <ChevronLeft className="h-4 w-4" />
+          </button>
+          <button
+            type="button"
+            onClick={() => router.forward()}
+            aria-label="Go forward"
+            className="w-8 h-8 rounded-full bg-[#121212] hover:bg-[#1f1f1f] text-[#b3b3b3] hover:text-white flex items-center justify-center transition-colors"
+          >
+            <ChevronRight className="h-4 w-4" />
+          </button>
+        </div>
+      </div>
+
+      {/* Center: Spotify Home Circle + Pill Search Bar */}
+      <div className="flex-1 max-w-[540px] flex items-center justify-center gap-2">
+        <Link
+          href={userType === "admin" ? "/admin" : userType === "artist" ? "/artist" : "/"}
+          title="Home"
+          className={cn(
+            "w-11 h-11 rounded-full shrink-0 flex items-center justify-center transition-all duration-150 hover:scale-105",
+            isHome
+              ? "bg-[#1f1f1f] text-white"
+              : "bg-[#1f1f1f] text-[#b3b3b3] hover:text-white hover:bg-[#2a2a2a]"
+          )}
         >
-          <Menu className="h-5 w-5" />
-        </Button>
-        {/* Search Bar */}
-        <div className="flex-1 max-w-md">
-          <div className="relative animate-fade-in-up">
-            <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-5 w-5 text-white/70 z-10" />
-            <Input
-              placeholder="What do you want to listen to?"
-              className="spotify-input h-12 text-lg w-full pl-12"
-            />
-          </div>
-        </div>
+          <Home className="h-5 w-5" />
+        </Link>
 
-        {/* Right Side Actions */}
-        <div className="flex items-center gap-4 animate-fade-in-up">
-          {/* Notifications */}
-          <Button
-            variant="ghost"
-            size="icon"
-            className="text-spotify-text-gray hover:text-white hover:scale-110 transition-all duration-300 hover:bg-spotify-light-gray/50 rounded-full"
-          >
-            <Bell className="h-5 w-5" />
-          </Button>
+        <form
+          onSubmit={handleSearchSubmit}
+          className="flex-1 relative flex items-center bg-[#1f1f1f] hover:bg-[#2a2a2a] focus-within:bg-[#2a2a2a] focus-within:ring-2 focus-within:ring-white rounded-full h-11 px-3.5 transition-all duration-150"
+        >
+          <Search className="h-5 w-5 text-[#b3b3b3] shrink-0 mr-3" />
+          <input
+            type="text"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder={
+              userType === "admin"
+                ? "Search users, songs, albums, genres..."
+                : userType === "artist"
+                ? "Search your tracks and albums..."
+                : "What do you want to play?"
+            }
+            className="w-full bg-transparent text-sm text-white placeholder:text-[#b3b3b3] focus:outline-none"
+          />
+          {userType === "user" && (
+            <Link
+              href="/user/search"
+              title="Browse"
+              className="pl-3 ml-2 border-l border-white/15 text-[#b3b3b3] hover:text-white transition-colors"
+            >
+              <Disc3 className="h-5 w-5" />
+            </Link>
+          )}
+        </form>
+      </div>
 
-          {/* User Menu */}
-          <div
-            className="flex items-center gap-3 group cursor-pointer"
-            onClick={handleProfileClick}
-          >
-            <div className="w-10 h-10 bg-gradient-to-br from-spotify-green to-spotify-green-hover rounded-full flex items-center justify-center shadow-lg group-hover:scale-110 transition-transform duration-300">
-              <User className="h-5 w-5 text-black" />
-            </div>
-            <div className="hidden md:block">
-              <p className="text-sm font-bold text-white group-hover:text-gradient transition-all duration-300">
-                {profile?.name ||
-                  (userType === "admin"
-                    ? "Admin User"
-                    : userType === "artist"
-                    ? "Artist Name"
-                    : "User Name")}
-              </p>
-              <p className="text-xs text-spotify-text-gray group-hover:text-white transition-colors duration-300">
-                {profile?.userType
-                  ? profile.userType.charAt(0).toUpperCase() +
-                    profile.userType.slice(1)
-                  : userType.charAt(0).toUpperCase() + userType.slice(1)}
-              </p>
+      {/* Right: Authentic Spotify Auth Actions OR User Account Menu */}
+      <div className="flex items-center justify-end gap-2 min-w-[180px]">
+        {!isAuthenticated ? (
+          <div className="flex items-center gap-2">
+            <Link
+              href="/register"
+              className="text-sm font-bold text-[#b3b3b3] hover:text-white hover:scale-105 px-4 py-2 transition-all"
+            >
+              Sign up
+            </Link>
+            <Button variant="default" size="sm" asChild className="h-10 px-6">
+              <Link href="/login">Log in</Link>
+            </Button>
+          </div>
+        ) : (
+          <div className="flex items-center gap-2" ref={menuRef}>
+            <button
+              type="button"
+              aria-label="What's new"
+              className="w-9 h-9 rounded-full text-[#b3b3b3] hover:text-white hover:scale-105 flex items-center justify-center transition-all"
+            >
+              <Bell className="h-4 w-4" />
+            </button>
+
+            <div className="relative">
+              <button
+                type="button"
+                onClick={() => setMenuOpen((prev) => !prev)}
+                title={displayName}
+                className="w-10 h-10 rounded-full bg-[#1f1f1f] p-1 hover:scale-105 transition-transform flex items-center justify-center"
+              >
+                <div className="w-full h-full rounded-full bg-[#1ed760] text-black text-xs font-extrabold flex items-center justify-center">
+                  {initials}
+                </div>
+              </button>
+
+              {menuOpen && (
+                <div className="absolute right-0 mt-2 w-56 rounded-md bg-[#282828] border border-white/10 shadow-2xl p-1.5 z-50">
+                  <div className="px-3 py-2.5 border-b border-white/10 mb-1">
+                    <p className="text-sm font-bold text-white truncate">
+                      {displayName}
+                    </p>
+                    <p className="text-xs text-[#b3b3b3] truncate">
+                      {user?.email}
+                    </p>
+                    <span className="inline-block mt-1.5 text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-[#1ed760]/15 text-[#1ed760]">
+                      {user?.role}
+                    </span>
+                  </div>
+
+                  {/* Role-specific studio switcher (ONLY shown to authorized roles) */}
+                  {user?.role === "ARTIST" && !pathname.startsWith("/artist") && (
+                    <Link
+                      href="/artist"
+                      onClick={() => setMenuOpen(false)}
+                      className="flex items-center gap-2.5 px-3 py-2 rounded-sm text-sm text-white hover:bg-white/10 transition-colors"
+                    >
+                      <Mic2 className="h-4 w-4 text-[#1ed760]" />
+                      Artist Studio
+                    </Link>
+                  )}
+
+                  {user?.role === "ADMIN" && !pathname.startsWith("/admin") && (
+                    <Link
+                      href="/admin"
+                      onClick={() => setMenuOpen(false)}
+                      className="flex items-center gap-2.5 px-3 py-2 rounded-sm text-sm text-white hover:bg-white/10 transition-colors"
+                    >
+                      <ShieldCheck className="h-4 w-4 text-[#1ed760]" />
+                      Admin Console
+                    </Link>
+                  )}
+
+                  {(pathname.startsWith("/artist") ||
+                    pathname.startsWith("/admin")) && (
+                    <Link
+                      href="/"
+                      onClick={() => setMenuOpen(false)}
+                      className="flex items-center gap-2.5 px-3 py-2 rounded-sm text-sm text-white hover:bg-white/10 transition-colors"
+                    >
+                      <Headphones className="h-4 w-4 text-[#1ed760]" />
+                      Music Player
+                    </Link>
+                  )}
+
+                  <Link
+                    href={`/${userType}/settings`}
+                    onClick={() => setMenuOpen(false)}
+                    className="flex items-center gap-2.5 px-3 py-2 rounded-sm text-sm text-white hover:bg-white/10 transition-colors"
+                  >
+                    <Settings className="h-4 w-4 text-[#b3b3b3]" />
+                    Settings
+                  </Link>
+
+                  <div className="my-1 border-t border-white/10" />
+
+                  <button
+                    type="button"
+                    onClick={handleLogout}
+                    className="w-full flex items-center gap-2.5 px-3 py-2 rounded-sm text-sm text-white hover:bg-white/10 transition-colors text-left"
+                  >
+                    <LogOut className="h-4 w-4 text-[#b3b3b3]" />
+                    Log out
+                  </button>
+                </div>
+              )}
             </div>
           </div>
-        </div>
+        )}
       </div>
     </header>
   );

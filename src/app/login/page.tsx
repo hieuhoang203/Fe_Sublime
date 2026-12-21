@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { LoginForm } from "@/components/forms/login-form";
 import { AuthLayout } from "@/components/layout/auth-layout";
+import { useAuth } from "@/contexts/auth-context";
 
 interface LoginFormData {
   email: string;
@@ -15,35 +16,30 @@ export default function LoginPage() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string>("");
   const router = useRouter();
+  const { login } = useAuth();
 
   const handleLogin = async (data: LoginFormData) => {
     setLoading(true);
     setError("");
 
     try {
-      // Simulate API call
-      await new Promise((resolve, reject) => {
-        setTimeout(() => {
-          // Simulate login logic
-          if (data.email === "admin@example.com" && data.password === "admin123") {
-            resolve({ role: "admin" });
-          } else if (data.email === "artist@example.com" && data.password === "artist123") {
-            resolve({ role: "artist" });
-          } else if (data.email === "user@example.com" && data.password === "user123") {
-            resolve({ role: "user" });
-          } else {
-            reject(new Error("Invalid email or password"));
-          }
-        }, 2000);
+      const user = await login({
+        email: data.email.trim(),
+        password: data.password,
       });
 
-      // Redirect based on role (in real app, this would come from API)
-      const role = data.email === "admin@example.com" ? "admin" : 
-                   data.email === "artist@example.com" ? "artist" : "user";
-      
-      router.push(`/${role}`);
+      // Backend-driven routing based on verified JWT role
+      if (user.role === "ARTIST") {
+        router.replace("/artist");
+      } else {
+        router.replace("/");
+      }
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Login failed. Please try again.");
+      setError(
+        err instanceof Error
+          ? err.message
+          : "Login failed. Please check your credentials."
+      );
     } finally {
       setLoading(false);
     }
@@ -51,11 +47,7 @@ export default function LoginPage() {
 
   return (
     <AuthLayout>
-      <LoginForm 
-        onSubmit={handleLogin} 
-        loading={loading} 
-        error={error} 
-      />
+      <LoginForm onSubmit={handleLogin} loading={loading} error={error} />
     </AuthLayout>
   );
 }
