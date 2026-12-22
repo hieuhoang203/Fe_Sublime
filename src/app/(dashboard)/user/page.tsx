@@ -1,10 +1,22 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import Link from "next/link";
 import { useSongDrawer } from "@/contexts/song-drawer-context";
-import { useMusicPlayer } from "@/contexts/music-player-context";
-import { Play, Pause, Heart, Clock, Music, Disc3, Mic2 } from "lucide-react";
+import { useMusicPlayer, Song } from "@/contexts/music-player-context";
+import { AXIOS_API, SongItem } from "@/api/api.service";
+import {
+  Play,
+  Pause,
+  Heart,
+  Clock,
+  Music,
+  Disc3,
+  Mic2,
+  Sparkles,
+  Loader2,
+  Radio,
+} from "lucide-react";
 import { cn } from "@/lib/utils";
 
 const quickAccessItems = [
@@ -16,10 +28,18 @@ const quickAccessItems = [
     isHeart: true,
   },
   {
-    id: "1",
-    title: "My Favorites",
-    href: "/user/playlist/1",
+    id: "jam",
+    title: "Live Jam Room",
+    href: "/user/jam",
     gradient: "from-[#1db954] to-[#0f3d21]",
+    isRadio: true,
+  },
+  {
+    id: "dna",
+    title: "Your Sound DNA",
+    href: "/user/sound-dna",
+    gradient: "from-[#c026d3] to-[#4c1d95]",
+    isSparkles: true,
   },
   {
     id: "2",
@@ -37,12 +57,6 @@ const quickAccessItems = [
     id: "4",
     title: "Discover Weekly",
     href: "/user/playlists",
-    gradient: "from-[#8400e7] to-[#3b0764]",
-  },
-  {
-    id: "5",
-    title: "Release Radar",
-    href: "/user/playlists",
     gradient: "from-[#006450] to-[#064e3b]",
   },
 ];
@@ -51,7 +65,7 @@ const madeForYou = [
   {
     id: "mix-1",
     title: "Daily Mix 1",
-    description: "John Doe, Jane Smith, Mike Johnson and more",
+    description: "Curated tracks tuned to your recent plays",
     gradient: "from-[#1db954] via-[#15803d] to-[#052e16]",
     badge: "01",
     href: "/user/playlist/1",
@@ -82,155 +96,153 @@ const madeForYou = [
   },
   {
     id: "mix-5",
-    title: "Discover Weekly",
-    description: "Your weekly mixtape of fresh music. Enjoy new picks.",
+    title: "Your Sound DNA",
+    description: "Explore your real-time listening genome & share card",
     gradient: "from-[#0284c7] via-[#1e3a8a] to-[#0f172a]",
-    badge: "DW",
-    href: "/user/playlists",
+    badge: "DNA",
+    href: "/user/sound-dna",
   },
 ];
 
-const popularArtists = [
+const fallbackTracks: Song[] = [
   {
-    id: "a1",
-    name: "John Doe",
-    role: "Artist",
-    initials: "JD",
-    gradient: "from-[#1db954] to-[#064e3b]",
-  },
-  {
-    id: "a2",
-    name: "Jane Smith",
-    role: "Artist",
-    initials: "JS",
-    gradient: "from-[#ec4899] to-[#701a75]",
-  },
-  {
-    id: "a3",
-    name: "Mike Johnson",
-    role: "Artist",
-    initials: "MJ",
-    gradient: "from-[#3b82f6] to-[#1e3a8a]",
-  },
-  {
-    id: "a4",
-    name: "Sarah Wilson",
-    role: "Artist",
-    initials: "SW",
-    gradient: "from-[#f59e0b] to-[#78350f]",
-  },
-  {
-    id: "a5",
-    name: "Alex Rivera",
-    role: "Artist",
-    initials: "AR",
-    gradient: "from-[#8b5cf6] to-[#3b0764]",
-  },
-];
-
-const recentlyPlayed = [
-  {
-    id: "1",
+    id: "demo-1",
     title: "Summer Vibes",
     artist: "John Doe",
     album: "Summer Collection",
     duration: 225,
     coverUrl: "",
     isLiked: false,
-    releaseDate: "2024-06-15",
     genre: "Pop",
-    playCount: 1250000,
-    gradient: "from-[#1db954] to-[#064e3b]",
     lyrics:
       "Summer vibes are calling me\nTo the beach where I want to be\nWaves are crashing on the shore\nThis is what I'm living for",
   },
   {
-    id: "2",
+    id: "demo-2",
     title: "Midnight Dreams",
     artist: "Jane Smith",
     album: "Night Songs",
     duration: 252,
     coverUrl: "",
     isLiked: true,
-    releaseDate: "2024-05-20",
     genre: "R&B",
-    playCount: 890000,
-    gradient: "from-[#6366f1] to-[#1e1b4b]",
     lyrics:
       "In the midnight hour\nWhen the world is still\nI close my eyes and dream\nOf a love that's real",
   },
-  {
-    id: "3",
-    title: "City Lights",
-    artist: "Mike Johnson",
-    album: "Urban Stories",
-    duration: 208,
-    coverUrl: "",
-    isLiked: false,
-    releaseDate: "2024-04-10",
-    genre: "Hip-Hop",
-    playCount: 2100000,
-    gradient: "from-[#ec4899] to-[#4c0519]",
-    lyrics:
-      "City lights shining bright\nIn the urban jungle tonight\nConcrete dreams and neon signs\nThis is where my story begins",
-  },
-  {
-    id: "4",
-    title: "Ocean Waves",
-    artist: "Sarah Wilson",
-    album: "Nature Sounds",
-    duration: 315,
-    coverUrl: "",
-    isLiked: true,
-    releaseDate: "2024-03-25",
-    genre: "Ambient",
-    playCount: 450000,
-    gradient: "from-[#0ea5e9] to-[#0c4a6e]",
-    lyrics:
-      "Ocean waves crash against the shore\nNature's symphony forevermore\nIn the rhythm of the sea\nI find my peace and harmony",
-  },
 ];
+
+function mapApiSong(item: SongItem): Song {
+  return {
+    id: item.id,
+    title: item.name,
+    artist: item.artistName || "Unknown Artist",
+    album: item.albumName || "Single",
+    duration: item.duration || 180,
+    audioUrl: item.audio,
+    coverUrl: item.avatar || "",
+    genre: item.genreName,
+    lyrics: item.lyrics,
+    releaseDate: item.releaseDate,
+  };
+}
 
 export default function UserDashboard() {
   const { openDrawer } = useSongDrawer();
-  const { currentSong, isPlaying, setCurrentSong, setIsPlaying, playPause } =
-    useMusicPlayer();
-  const [activeFilter, setActiveFilter] = useState<"All" | "Music" | "Podcasts">(
+  const { currentSong, isPlaying, playSong } = useMusicPlayer();
+  const [activeFilter, setActiveFilter] = useState<"All" | "Music" | "Focus">(
     "All"
   );
+  const [tracks, setTracks] = useState<Song[]>(fallbackTracks);
 
-  const handlePlaySong = (song: (typeof recentlyPlayed)[0]) => {
-    if (currentSong?.id === song.id) {
-      playPause();
-    } else {
-      setCurrentSong(song);
-      setIsPlaying(true);
+  // Mood Prompt DJ state
+  const [moodPrompt, setMoodPrompt] = useState("");
+  const [moodLoading, setMoodLoading] = useState(false);
+  const [moodTitle, setMoodTitle] = useState<string | null>(null);
+
+  useEffect(() => {
+    AXIOS_API.SONG.getPublicApproved()
+      .then((res) => {
+        if (res.result?.status && res.data && res.data.length > 0) {
+          setTracks(res.data.map(mapApiSong));
+        }
+      })
+      .catch(() => {});
+  }, []);
+
+  const handleMoodGenerate = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!moodPrompt.trim()) return;
+    setMoodLoading(true);
+    try {
+      const res = await AXIOS_API.INTERACTION.moodPlaylist(moodPrompt.trim());
+      if (res.result?.status && res.data) {
+        setMoodTitle(res.data.title);
+        if (res.data.tracks.length > 0) {
+          const mapped = res.data.tracks.map(mapApiSong);
+          setTracks(mapped);
+          playSong(mapped[0], mapped);
+          openDrawer(mapped[0]);
+        }
+      }
+    } catch {
+      setMoodTitle(`Mood Mix: ${moodPrompt.trim()}`);
+    } finally {
+      setMoodLoading(false);
     }
-    openDrawer(song);
   };
 
   const formatDuration = (sec: number) =>
-    `${Math.floor(sec / 60)}:${(sec % 60).toString().padStart(2, "0")}`;
+    `${Math.floor((sec || 0) / 60)}:${((sec || 0) % 60)
+      .toString()
+      .padStart(2, "0")}`;
 
   return (
     <div className="min-h-full bg-gradient-to-b from-[#1e4631]/60 via-[#121212] to-[#121212] bg-[length:100%_340px] bg-no-repeat px-6 py-5 space-y-8">
-      {/* Category Pills */}
-      <div className="flex items-center gap-2">
-        {(["All", "Music", "Podcasts"] as const).map((pill) => (
+      {/* Category Pills + Mood Prompt DJ */}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex items-center gap-2">
+          {(["All", "Music", "Focus"] as const).map((pill) => (
+            <button
+              key={pill}
+              type="button"
+              onClick={() => setActiveFilter(pill)}
+              className={cn(
+                "px-3.5 py-1.5 rounded-full text-sm font-medium transition-colors",
+                activeFilter === pill
+                  ? "bg-white text-black"
+                  : "bg-white/10 text-white hover:bg-white/20"
+              )}
+            >
+              {pill}
+            </button>
+          ))}
+        </div>
+
+        {/* UNIQUE USP: Instant Mood Prompt DJ */}
+        <form
+          onSubmit={handleMoodGenerate}
+          className="flex items-center bg-[#181818]/90 border border-white/10 focus-within:border-[#1ed760] rounded-full h-10 pl-3.5 pr-1.5 gap-2 w-full sm:w-auto sm:min-w-[340px] transition-colors"
+        >
+          <Sparkles className="h-4 w-4 text-[#1ed760] shrink-0" />
+          <input
+            type="text"
+            value={moodPrompt}
+            onChange={(e) => setMoodPrompt(e.target.value)}
+            placeholder="Describe your mood... (e.g. rainy night chill)"
+            className="flex-1 bg-transparent text-xs text-white placeholder:text-[#b3b3b3] focus:outline-none"
+          />
           <button
-            key={pill}
-            type="button"
-            onClick={() => setActiveFilter(pill)}
-            className={cn(
-              "px-3.5 py-1.5 rounded-full text-sm font-medium transition-colors",
-              activeFilter === pill
-                ? "bg-white text-black"
-                : "bg-white/10 text-white hover:bg-white/20"
-            )}
+            type="submit"
+            disabled={moodLoading}
+            className="px-3.5 py-1.5 rounded-full bg-[#1ed760] hover:bg-[#3be477] text-black text-xs font-bold transition-colors shrink-0"
           >
-            {pill}
+            {moodLoading ? (
+              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+            ) : (
+              "Mix"
+            )}
           </button>
-        ))}
+        </form>
       </div>
 
       {/* Spotify Quick-Access 2x3 Grid */}
@@ -249,6 +261,10 @@ export default function UserDashboard() {
             >
               {item.isHeart ? (
                 <Heart className="h-6 w-6 text-white fill-white" />
+              ) : item.isRadio ? (
+                <Radio className="h-6 w-6 text-white" />
+              ) : item.isSparkles ? (
+                <Sparkles className="h-6 w-6 text-white" />
               ) : (
                 <Music className="h-6 w-6 text-white/90" />
               )}
@@ -266,7 +282,7 @@ export default function UserDashboard() {
       {/* Made For You Shelf */}
       <section className="space-y-4">
         <div className="flex items-end justify-between">
-          <h2 className="text-2xl font-bold tracking-tight text-white hover:underline cursor-pointer">
+          <h2 className="text-2xl font-bold tracking-tight text-white">
             Made For You
           </h2>
           <Link
@@ -311,83 +327,53 @@ export default function UserDashboard() {
         </div>
       </section>
 
-      {/* Popular Artists Shelf (Circular Avatars) */}
-      <section className="space-y-4">
-        <div className="flex items-end justify-between">
-          <h2 className="text-2xl font-bold tracking-tight text-white hover:underline cursor-pointer">
-            Popular artists
-          </h2>
-          <Link
-            href="/user/library"
-            className="text-xs font-bold text-[#b3b3b3] hover:underline"
-          >
-            Show all
-          </Link>
-        </div>
-
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-2">
-          {popularArtists.map((artist) => (
-            <div
-              key={artist.id}
-              className="group spotify-media-card flex flex-col"
-            >
-              <div className="relative aspect-square w-full mb-3">
-                <div
-                  className={cn(
-                    "w-full h-full rounded-full bg-gradient-to-br flex items-center justify-center shadow-[0_8px_24px_rgba(0,0,0,0.5)]",
-                    artist.gradient
-                  )}
-                >
-                  <div className="flex flex-col items-center">
-                    <Mic2 className="h-8 w-8 text-white/85 mb-1" />
-                    <span className="text-lg font-extrabold text-white">
-                      {artist.initials}
-                    </span>
-                  </div>
-                </div>
-                <span className="spotify-play-fab absolute bottom-2 right-2 opacity-0 translate-y-2 group-hover:opacity-100 group-hover:translate-y-0">
-                  <Play className="h-5 w-5 fill-current ml-0.5" />
-                </span>
-              </div>
-              <h3 className="text-sm font-bold text-white truncate">
-                {artist.name}
-              </h3>
-              <p className="text-xs text-[#b3b3b3] mt-0.5">{artist.role}</p>
-            </div>
-          ))}
-        </div>
-      </section>
-
-      {/* Recently Played Tracklist Table */}
+      {/* Live Streamable Tracks from Backend/Cloudinary */}
       <section className="space-y-3 pb-4">
         <div className="flex items-end justify-between">
-          <h2 className="text-2xl font-bold tracking-tight text-white">
-            Recently played
-          </h2>
+          <div>
+            <h2 className="text-2xl font-bold tracking-tight text-white">
+              {moodTitle || "Trending on Sublime"}
+            </h2>
+            {moodTitle && (
+              <button
+                type="button"
+                onClick={() => {
+                  setMoodTitle(null);
+                  setMoodPrompt("");
+                }}
+                className="text-xs text-[#1ed760] hover:underline mt-0.5"
+              >
+                Clear mood filter
+              </button>
+            )}
+          </div>
+          <span className="text-xs text-[#b3b3b3]">
+            Click any track to stream with Audio FX & Moments
+          </span>
         </div>
 
         <div>
-          {/* Table Header */}
           <div className="grid grid-cols-[32px_1fr_1fr_64px] items-center gap-4 px-4 py-2 border-b border-white/10 text-xs font-medium text-[#b3b3b3] uppercase tracking-wider">
             <span className="text-center">#</span>
             <span>Title</span>
-            <span className="hidden md:block">Album</span>
+            <span className="hidden md:block">Album / Genre</span>
             <span className="flex justify-end">
               <Clock className="h-4 w-4" />
             </span>
           </div>
 
-          {/* Track Rows */}
           <div className="mt-2 space-y-0.5">
-            {recentlyPlayed.map((song, idx) => {
+            {tracks.map((song, idx) => {
               const isActive = currentSong?.id === song.id;
               return (
                 <div
                   key={song.id}
-                  onClick={() => handlePlaySong(song)}
+                  onClick={() => {
+                    playSong(song, tracks);
+                    openDrawer(song);
+                  }}
                   className="group grid grid-cols-[32px_1fr_1fr_64px] items-center gap-4 px-4 py-2 rounded-md hover:bg-white/10 transition-colors cursor-pointer"
                 >
-                  {/* Track Index / Hover Play */}
                   <div className="flex items-center justify-center w-8">
                     <span
                       className={cn(
@@ -406,15 +392,17 @@ export default function UserDashboard() {
                     </span>
                   </div>
 
-                  {/* Cover + Title + Artist */}
                   <div className="flex items-center gap-3 min-w-0">
-                    <div
-                      className={cn(
-                        "w-10 h-10 rounded-[4px] bg-gradient-to-br shrink-0 flex items-center justify-center",
-                        song.gradient
+                    <div className="w-10 h-10 rounded-[4px] bg-gradient-to-br from-[#1db954] to-[#064e3b] overflow-hidden shrink-0 flex items-center justify-center">
+                      {song.coverUrl ? (
+                        <img
+                          src={song.coverUrl}
+                          alt={song.title}
+                          className="w-full h-full object-cover"
+                        />
+                      ) : (
+                        <Music className="h-4 w-4 text-white/90" />
                       )}
-                    >
-                      <Music className="h-4 w-4 text-white/90" />
                     </div>
                     <div className="min-w-0">
                       <p
@@ -431,12 +419,10 @@ export default function UserDashboard() {
                     </div>
                   </div>
 
-                  {/* Album */}
                   <span className="hidden md:block text-sm text-[#b3b3b3] group-hover:text-white truncate">
-                    {song.album}
+                    {song.genre ? `${song.album} • ${song.genre}` : song.album}
                   </span>
 
-                  {/* Like + Duration */}
                   <div className="flex items-center justify-end gap-3">
                     <Heart
                       className={cn(

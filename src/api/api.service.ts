@@ -21,9 +21,62 @@ export interface AuthUser {
   firstName: string;
   lastName: string;
   stageName?: string | null;
+  bio?: string | null;
+  location?: string | null;
   email: string;
   role: "USER" | "ARTIST" | "ADMIN";
-  status: number;
+  status: number; // 0=PENDING, 1=ACTIVE, 2=INACTIVE
+  totalSongs?: number;
+  createdDate?: string;
+  updatedDate?: string;
+}
+
+export interface GenreItem {
+  id: string;
+  name: string;
+  color: string;
+  description?: string;
+  status?: number;
+  songCount: number;
+  createdDate?: string;
+  updatedDate?: string;
+}
+
+export interface GenrePayload {
+  name: string;
+  color?: string;
+  description?: string;
+}
+
+export interface SongItem {
+  id: string;
+  name: string;
+  audio: string;
+  avatar?: string | null;
+  duration: number;
+  description?: string;
+  lyrics?: string;
+  releaseDate?: string;
+  status: number; // 0=PENDING, 1=APPROVED, 2=REJECTED
+  artistId?: string;
+  artistName: string;
+  genreId?: string;
+  genreName?: string;
+  albumId?: string;
+  albumName?: string;
+  createdDate?: string;
+}
+
+export interface CreateSongPayload {
+  name: string;
+  audio: string;
+  avatar?: string;
+  duration?: number;
+  albumId?: string;
+  genreId?: string;
+  description?: string;
+  lyrics?: string;
+  releaseDate?: string;
 }
 
 export interface ApiResult {
@@ -42,117 +95,288 @@ export interface AuthPayload {
   user: AuthUser;
 }
 
-const apiPath = {
-  AUTH: {
-    login: "/api/auth/login",
-    adminLogin: "/api/auth/admin/login",
-    register: "/api/auth/register",
-    me: "/api/auth/me",
-  },
-  SONG: {
-    create: "/api/song/create",
-    update: "/api/song/update",
-    delete: "/api/song/delete",
-    get: "/api/song/get",
-    getAll: "/api/song/getAll",
-  },
-  USER: {
-    create: "/api/user/create",
-    update: "/api/user/update",
-    delete: "/api/user/delete",
-    get: "/api/user/get",
-    getAll: "/api/user/getAll",
-  },
-  ALBUM: {
-    create: "/api/album/create",
-    update: "/api/album/update",
-    delete: "/api/album/delete",
-    get: "/api/album/get",
-    getAll: "/api/album/getAll",
-  },
-  ARTIST: {
-    create: "/api/artist/create",
-    update: "/api/artist/update",
-    delete: "/api/artist/delete",
-    get: "/api/artist/get",
-    getAll: "/api/artist/getAll",
-  },
-  GENRE: {
-    create: "/api/genre/create",
-    update: "/api/genre/update",
-    delete: "/api/genre/delete",
-    get: "/api/genre/get",
-    getAll: "/api/genre/getAll",
-  },
-  PLAYLIST: {
-    create: "/api/playlist/create",
-    update: "/api/playlist/update",
-    delete: "/api/playlist/delete",
-    get: "/api/playlist/get",
-    getAll: "/api/playlist/getAll",
-  },
-  PLAYLIST_SONG: {
-    create: "/api/playlistSong/create",
-    update: "/api/playlistSong/update",
-    delete: "/api/playlistSong/delete",
-    get: "/api/playlistSong/get",
-    getAll: "/api/playlistSong/getAll",
-  },
-};
+export interface CloudinarySignaturePayload {
+  cloudName: string;
+  apiKey: string;
+  timestamp: number;
+  signature: string;
+  folder: string;
+  resourceType: "image" | "video";
+  uploadUrl: string;
+}
 
 const AUTH = {
   register: async (data: RegisterFormData) => {
     const res = await axiosHelper().post<ApiResponse<AuthPayload>>(
-      apiPath.AUTH.register,
+      "/api/auth/register",
       data
     );
     return res.data;
   },
   login: async (data: LoginPayload) => {
     const res = await axiosHelper().post<ApiResponse<AuthPayload>>(
-      apiPath.AUTH.login,
+      "/api/auth/login",
       data
     );
     return res.data;
   },
   adminLogin: async (data: LoginPayload) => {
     const res = await axiosHelper().post<ApiResponse<AuthPayload>>(
-      apiPath.AUTH.adminLogin,
+      "/api/auth/admin/login",
       data
     );
     return res.data;
   },
   me: async () => {
-    const res = await axiosHelper().get<ApiResponse<AuthUser>>(apiPath.AUTH.me);
+    const res = await axiosHelper().get<ApiResponse<AuthUser>>("/api/auth/me");
+    return res.data;
+  },
+  forgotPassword: async (email: string) => {
+    const res = await axiosHelper().post<ApiResponse<{ email: string; sent: boolean }>>(
+      "/api/auth/forgot-password",
+      { email }
+    );
+    return res.data;
+  },
+  resetPassword: async (email: string, otp: string, newPassword: string) => {
+    const res = await axiosHelper().post<ApiResponse<{ reset: boolean }>>(
+      "/api/auth/reset-password",
+      { email, otp, newPassword }
+    );
     return res.data;
   },
 };
 
-const SONG = {};
-const USER = {};
-const ALBUM = {};
-const ARTIST = {};
+export type MediaUploadType = "song" | "song-avatar" | "user-avatar";
 
-const GENRE = {
-  create: async (data: any) => axiosHelper().post(apiPath.GENRE.create, data),
-  update: async (id: string, data: any) =>
-    axiosHelper().put(`${apiPath.GENRE.update}/${id}`, data),
-  delete: async (id: string) =>
-    axiosHelper().delete(`${apiPath.GENRE.delete}/${id}`),
-  get: async (id: string) => axiosHelper().get(`${apiPath.GENRE.get}/${id}`),
-  getAll: async () => axiosHelper().get(apiPath.GENRE.getAll),
+const MEDIA = {
+  getUploadSignature: async (mediaType: MediaUploadType) => {
+    const res = await axiosHelper().post<ApiResponse<CloudinarySignaturePayload>>(
+      `/api/media/upload-signature?mediaType=${mediaType}`
+    );
+    return res.data;
+  },
+  delete: async (publicId: string, mediaType: MediaUploadType = "user-avatar") => {
+    const res = await axiosHelper().delete<ApiResponse<unknown>>(
+      `/api/media?publicId=${encodeURIComponent(publicId)}&mediaType=${mediaType}`
+    );
+    return res.data;
+  },
 };
 
+const GENRE = {
+  getAll: async () => {
+    const res = await axiosHelper().get<ApiResponse<GenreItem[]>>("/api/genres");
+    return res.data;
+  },
+  get: async (id: string) => {
+    const res = await axiosHelper().get<ApiResponse<GenreItem>>(`/api/genres/${id}`);
+    return res.data;
+  },
+  create: async (data: GenrePayload) => {
+    const res = await axiosHelper().post<ApiResponse<GenreItem>>(
+      "/api/admin/genres",
+      data
+    );
+    return res.data;
+  },
+  update: async (id: string, data: GenrePayload) => {
+    const res = await axiosHelper().put<ApiResponse<GenreItem>>(
+      `/api/admin/genres/${id}`,
+      data
+    );
+    return res.data;
+  },
+  delete: async (id: string) => {
+    const res = await axiosHelper().delete<ApiResponse<string>>(
+      `/api/admin/genres/${id}`
+    );
+    return res.data;
+  },
+};
+
+const ADMIN_USER = {
+  getAll: async (params?: { role?: string; status?: number }) => {
+    const query = new URLSearchParams();
+    if (params?.role) query.set("role", params.role);
+    if (params?.status !== undefined) query.set("status", String(params.status));
+    const qs = query.toString() ? `?${query.toString()}` : "";
+    const res = await axiosHelper().get<ApiResponse<AuthUser[]>>(
+      `/api/admin/users${qs}`
+    );
+    return res.data;
+  },
+  updateStatus: async (id: string, status: 0 | 1 | 2) => {
+    const res = await axiosHelper().patch<ApiResponse<AuthUser>>(
+      `/api/admin/users/${id}/status?status=${status}`
+    );
+    return res.data;
+  },
+  delete: async (id: string) => {
+    const res = await axiosHelper().delete<ApiResponse<string>>(
+      `/api/admin/users/${id}`
+    );
+    return res.data;
+  },
+};
+
+const SONG = {
+  getPublicApproved: async () => {
+    const res = await axiosHelper().get<ApiResponse<SongItem[]>>("/api/songs");
+    return res.data;
+  },
+  createByArtist: async (data: CreateSongPayload) => {
+    const res = await axiosHelper().post<ApiResponse<SongItem>>(
+      "/api/artist/songs",
+      data
+    );
+    return res.data;
+  },
+  getMySongs: async () => {
+    const res = await axiosHelper().get<ApiResponse<SongItem[]>>(
+      "/api/artist/songs/my"
+    );
+    return res.data;
+  },
+  deleteByArtist: async (id: string) => {
+    const res = await axiosHelper().delete<ApiResponse<string>>(
+      `/api/artist/songs/${id}`
+    );
+    return res.data;
+  },
+  getAllForAdmin: async (status?: number) => {
+    const qs = status !== undefined ? `?status=${status}` : "";
+    const res = await axiosHelper().get<ApiResponse<SongItem[]>>(
+      `/api/admin/songs${qs}`
+    );
+    return res.data;
+  },
+  updateStatusByAdmin: async (id: string, status: 0 | 1 | 2) => {
+    const res = await axiosHelper().patch<ApiResponse<SongItem>>(
+      `/api/admin/songs/${id}/status?status=${status}`
+    );
+    return res.data;
+  },
+  deleteByAdmin: async (id: string) => {
+    const res = await axiosHelper().delete<ApiResponse<string>>(
+      `/api/admin/songs/${id}`
+    );
+    return res.data;
+  },
+};
+
+export interface SongMomentItem {
+  id: string;
+  timestampSeconds: number;
+  content: string;
+  emoji: string;
+  userName: string;
+  createdDate?: string;
+}
+
+export interface SoundDnaPayload {
+  userName: string;
+  likedCount: number;
+  recentPlaysCount: number;
+  followingCount: number;
+  topGenres: Record<string, number>;
+}
+
+const INTERACTION = {
+  toggleLike: async (songId: string) => {
+    const res = await axiosHelper().post<ApiResponse<{ songId: string; liked: boolean }>>(
+      `/api/songs/${songId}/like`
+    );
+    return res.data;
+  },
+  getLikedSongs: async () => {
+    const res = await axiosHelper().get<ApiResponse<SongItem[]>>("/api/user/liked-songs");
+    return res.data;
+  },
+  toggleFollow: async (artistId: string) => {
+    const res = await axiosHelper().post<ApiResponse<{ artistId: string; following: boolean; followerCount: number }>>(
+      `/api/artists/${artistId}/follow`
+    );
+    return res.data;
+  },
+  getMoments: async (songId: string) => {
+    const res = await axiosHelper().get<ApiResponse<SongMomentItem[]>>(
+      `/api/songs/${songId}/moments`
+    );
+    return res.data;
+  },
+  addMoment: async (songId: string, timestampSeconds: number, content: string, emoji = "🔥") => {
+    const res = await axiosHelper().post<ApiResponse<SongMomentItem>>(
+      `/api/songs/${songId}/moments`,
+      { timestampSeconds, content, emoji }
+    );
+    return res.data;
+  },
+  recordPlay: async (songId: string) => {
+    const res = await axiosHelper().post<ApiResponse<{ songId: string; recorded: boolean }>>(
+      `/api/songs/${songId}/play`
+    );
+    return res.data;
+  },
+  search: async (q: string) => {
+    const res = await axiosHelper().get<ApiResponse<{ songs: SongItem[]; artists: any[]; genres: GenreItem[] }>>(
+      `/api/search?q=${encodeURIComponent(q)}`
+    );
+    return res.data;
+  },
+  moodPlaylist: async (prompt: string) => {
+    const res = await axiosHelper().get<ApiResponse<{ prompt: string; title: string; tracks: SongItem[] }>>(
+      `/api/songs/mood?prompt=${encodeURIComponent(prompt)}`
+    );
+    return res.data;
+  },
+  getSoundDna: async () => {
+    const res = await axiosHelper().get<ApiResponse<SoundDnaPayload>>("/api/user/sound-dna");
+    return res.data;
+  },
+  updateProfile: async (payload: Partial<AuthUser> & { avatar?: string }) => {
+    const res = await axiosHelper().put<ApiResponse<AuthUser>>("/api/user/profile", payload);
+    return res.data;
+  },
+};
+
+export interface AdminEmailPayload {
+  to: string;
+  subject: string;
+  badge: string;
+  headline: string;
+  message: string;
+  ctaLabel?: string;
+  ctaUrl?: string;
+}
+
+const ADMIN_EMAIL = {
+  send: async (payload: AdminEmailPayload) => {
+    const res = await axiosHelper().post<ApiResponse<{ sent: boolean; id: string; to: string }>>(
+      "/api/admin/emails/send",
+      payload
+    );
+    return res.data;
+  },
+};
+
+const USER = ADMIN_USER;
+const ALBUM = {};
+const ARTIST = {};
 const PLAYLIST = {};
 const PLAYLIST_SONG = {};
 
 export const AXIOS_API = {
   AUTH,
+  MEDIA,
+  GENRE,
+  ADMIN_USER,
+  ADMIN_EMAIL,
   SONG,
+  INTERACTION,
   USER,
   ALBUM,
   ARTIST,
-  GENRE,
   PLAYLIST,
   PLAYLIST_SONG,
 };

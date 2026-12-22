@@ -28,6 +28,9 @@ import {
   PanelLeftClose,
   PanelLeftOpen,
   ListMusic,
+  Radio,
+  Sparkles,
+  Mail,
 } from "lucide-react";
 
 interface SidebarProps {
@@ -50,6 +53,7 @@ const getNavItems = (userType: "admin" | "artist" | "user"): NavItem[] => {
         { name: "Songs", href: "/admin/songs", icon: Music },
         { name: "Albums", href: "/admin/albums", icon: Album },
         { name: "Genres", href: "/admin/genres", icon: Tag },
+        { name: "Emails", href: "/admin/emails", icon: Mail },
         { name: "Settings", href: "/admin/settings", icon: Settings },
       ];
     case "artist":
@@ -63,10 +67,12 @@ const getNavItems = (userType: "admin" | "artist" | "user"): NavItem[] => {
       ];
     case "user":
       return [
-        { name: "Home", href: "/user", icon: Home },
+        { name: "Home", href: "/", icon: Home },
         { name: "Search", href: "/user/search", icon: Search },
         { name: "Your Library", href: "/user/library", icon: Library },
         { name: "Playlists", href: "/user/playlists", icon: ListMusic },
+        { name: "Live Jam Room", href: "/user/jam", icon: Radio },
+        { name: "Sound DNA", href: "/user/sound-dna", icon: Sparkles },
         { name: "Settings", href: "/user/settings", icon: Settings },
       ];
     default:

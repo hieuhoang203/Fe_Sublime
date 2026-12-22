@@ -1,455 +1,312 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback } from "react";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
-import { GenreForm } from "@/components/forms/genre-form";
-import {
-  ConfirmDialog,
-  useConfirmDialog,
-} from "@/components/ui/confirm-dialog";
-import {
-  Music,
-  Plus,
-  Search,
-  Edit,
-  Trash2,
-  Filter,
-  MoreHorizontal,
-} from "lucide-react";
-import { cn } from "@/lib/utils";
+import { useConfirmDialog } from "@/components/ui/confirm-dialog";
+import { AXIOS_API, GenreItem } from "@/api/api.service";
+import { Music, Plus, Search, Edit, Trash2, Loader2, X } from "lucide-react";
 
-interface Genre {
-  id: string;
-  name: string;
-  description?: string;
-  color?: string;
-  songCount?: number;
-  createdAt: string;
-  updatedAt: string;
-}
+const PRESET_COLORS = [
+  "#1db954",
+  "#e91429",
+  "#0d73ec",
+  "#dc148c",
+  "#bc5900",
+  "#8400e7",
+  "#477d95",
+  "#503750",
+];
 
 export default function AdminGenres() {
   const { confirm, ConfirmDialog } = useConfirmDialog();
-  const [showForm, setShowForm] = useState(false);
-  const [editingGenre, setEditingGenre] = useState<Genre | null>(null);
-  const [searchTerm, setSearchTerm] = useState("");
-  const [filterColor, setFilterColor] = useState<string>("all");
-  const [loading, setLoading] = useState(false);
+  const [genres, setGenres] = useState<GenreItem[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [searchTerm, setSearchTerm] = useState("");
 
-  // Mock data - replace with actual API calls
-  const [genres, setGenres] = useState<Genre[]>([
-    {
-      id: "1",
-      name: "Pop",
-      description: "Popular music with catchy melodies and mainstream appeal",
-      color: "#1DB954",
-      songCount: 245,
-      createdAt: "2024-01-15",
-      updatedAt: "2024-01-15",
-    },
-    {
-      id: "2",
-      name: "Rock",
-      description:
-        "Guitar-driven music with strong rhythms and powerful vocals",
-      color: "#FF6B6B",
-      songCount: 189,
-      createdAt: "2024-01-15",
-      updatedAt: "2024-01-15",
-    },
-    {
-      id: "3",
-      name: "Electronic",
-      description: "Music created using electronic instruments and technology",
-      color: "#4ECDC4",
-      songCount: 156,
-      createdAt: "2024-01-15",
-      updatedAt: "2024-01-15",
-    },
-    {
-      id: "4",
-      name: "Hip Hop",
-      description: "Rhythmic music with rapping and urban culture influences",
-      color: "#45B7D1",
-      songCount: 203,
-      createdAt: "2024-01-15",
-      updatedAt: "2024-01-15",
-    },
-    {
-      id: "5",
-      name: "Jazz",
-      description: "Improvisational music with complex harmonies and rhythms",
-      color: "#96CEB4",
-      songCount: 78,
-      createdAt: "2024-01-15",
-      updatedAt: "2024-01-15",
-    },
-    {
-      id: "6",
-      name: "Classical",
-      description: "Traditional orchestral and chamber music",
-      color: "#FFEAA7",
-      songCount: 92,
-      createdAt: "2024-01-15",
-      updatedAt: "2024-01-15",
-    },
-  ]);
+  // Modal state
+  const [showModal, setShowModal] = useState(false);
+  const [editingGenre, setEditingGenre] = useState<GenreItem | null>(null);
+  const [name, setName] = useState("");
+  const [color, setColor] = useState("#1db954");
+  const [description, setDescription] = useState("");
 
-  const filteredGenres = genres.filter((genre) => {
-    const matchesSearch = genre.name
-      .toLowerCase()
-      .includes(searchTerm.toLowerCase());
-    const matchesColor = filterColor === "all" || genre.color === filterColor;
-    return matchesSearch && matchesColor;
-  });
-
-  const handleCreateGenre = async (
-    genreData: Omit<Genre, "id" | "createdAt" | "updatedAt">
-  ) => {
+  const fetchGenres = useCallback(async () => {
     setLoading(true);
     setError(null);
-
     try {
-      // Simulate API call
-      await new Promise((resolve) => setTimeout(resolve, 1000));
-
-      const newGenre: Genre = {
-        ...genreData,
-        id: Date.now().toString(),
-        songCount: 0,
-        createdAt: new Date().toISOString().split("T")[0],
-        updatedAt: new Date().toISOString().split("T")[0],
-      };
-
-      setGenres((prev) => [newGenre, ...prev]);
-      setShowForm(false);
-    } catch (err) {
-      setError("Failed to create genre. Please try again.");
+      const res = await AXIOS_API.GENRE.getAll();
+      if (res.result?.status && res.data) {
+        setGenres(res.data);
+      } else {
+        setError(res.result?.responseMessage || "Failed to load genres.");
+      }
+    } catch {
+      setError("Cannot reach backend server to load genres.");
     } finally {
       setLoading(false);
     }
+  }, []);
+
+  useEffect(() => {
+    fetchGenres();
+  }, [fetchGenres]);
+
+  const openCreateModal = () => {
+    setEditingGenre(null);
+    setName("");
+    setColor("#1db954");
+    setDescription("");
+    setError(null);
+    setShowModal(true);
   };
 
-  const handleUpdateGenre = async (
-    genreData: Omit<Genre, "id" | "createdAt" | "updatedAt">
-  ) => {
-    if (!editingGenre) return;
-
-    setLoading(true);
+  const openEditModal = (g: GenreItem) => {
+    setEditingGenre(g);
+    setName(g.name);
+    setColor(g.color || "#1db954");
+    setDescription(g.description || "");
     setError(null);
+    setShowModal(true);
+  };
 
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!name.trim()) {
+      setError("Genre name is required.");
+      return;
+    }
+    setSubmitting(true);
+    setError(null);
     try {
-      // Simulate API call
-      await new Promise((resolve) => setTimeout(resolve, 1000));
+      const payload = { name: name.trim(), color, description: description.trim() };
+      const res = editingGenre
+        ? await AXIOS_API.GENRE.update(editingGenre.id, payload)
+        : await AXIOS_API.GENRE.create(payload);
 
-      setGenres((prev) =>
-        prev.map((genre) =>
-          genre.id === editingGenre.id
-            ? {
-                ...genre,
-                ...genreData,
-                updatedAt: new Date().toISOString().split("T")[0],
-              }
-            : genre
-        )
-      );
-
-      setEditingGenre(null);
-    } catch (err) {
-      setError("Failed to update genre. Please try again.");
+      if (!res.result?.status) {
+        setError(res.result?.responseMessage || "Operation failed.");
+        return;
+      }
+      setShowModal(false);
+      await fetchGenres();
+    } catch {
+      setError("Failed to save genre.");
     } finally {
-      setLoading(false);
+      setSubmitting(false);
     }
   };
 
-  const handleDeleteGenre = async (genreId: string) => {
-    const genre = genres.find((g) => g.id === genreId);
-    if (!genre) return;
-
-    const confirmed = await confirm({
+  const handleDelete = async (genre: GenreItem) => {
+    await confirm({
       title: "Delete Genre",
-      description: `Are you sure you want to delete "${genre.name}"? This action cannot be undone.`,
+      description: `Are you sure you want to delete "${genre.name}"?`,
+      variant: "destructive",
       confirmText: "Delete",
-      cancelText: "Cancel",
-      onConfirm: () => {
-        // Delete logic will be handled here
-        console.log("Deleting genre:", genreId);
+      onConfirm: async () => {
+        const res = await AXIOS_API.GENRE.delete(genre.id);
+        if (res.result?.status) {
+          setGenres((prev) => prev.filter((g) => g.id !== genre.id));
+        } else {
+          setError(res.result?.responseMessage || "Failed to delete genre.");
+        }
       },
     });
-
-    if (!confirmed) return;
-
-    setLoading(true);
-    try {
-      // Simulate API call
-      await new Promise((resolve) => setTimeout(resolve, 500));
-
-      setGenres((prev) => prev.filter((g) => g.id !== genreId));
-    } catch (err) {
-      setError("Failed to delete genre. Please try again.");
-    } finally {
-      setLoading(false);
-    }
   };
 
-  const handleEditGenre = (genre: Genre) => {
-    setEditingGenre(genre);
-    setShowForm(true);
-  };
-
-  const handleCancelForm = () => {
-    setShowForm(false);
-    setEditingGenre(null);
-    setError(null);
-  };
-
-  const colorOptions = [
-    { value: "all", label: "All Colors" },
-    { value: "#1DB954", label: "Green" },
-    { value: "#FF6B6B", label: "Red" },
-    { value: "#4ECDC4", label: "Teal" },
-    { value: "#45B7D1", label: "Blue" },
-    { value: "#96CEB4", label: "Mint" },
-    { value: "#FFEAA7", label: "Yellow" },
-  ];
-
-  if (showForm) {
-    return (
-      <div className="p-6">
-        <div className="max-w-4xl mx-auto">
-          <div className="mb-6">
-            <Button
-              variant="ghost"
-              onClick={handleCancelForm}
-              className="text-spotify-text-gray hover:text-white mb-4"
-            >
-              ← Back to Genres
-            </Button>
-            <h1 className="text-2xl font-bold text-white">
-              {editingGenre ? "Edit Genre" : "Add New Genre"}
-            </h1>
-          </div>
-
-          <GenreForm
-            genre={editingGenre}
-            onSubmit={editingGenre ? handleUpdateGenre : handleCreateGenre}
-            onCancel={handleCancelForm}
-            loading={loading}
-            error={error || undefined}
-          />
-        </div>
-      </div>
-    );
-  }
+  const filtered = genres.filter(
+    (g) =>
+      g.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
+      (g.description || "").toLowerCase().includes(searchTerm.toLowerCase())
+  );
 
   return (
-    <div className="p-6">
-      <div className="max-w-7xl mx-auto">
-        {/* Header */}
-        <div className="flex items-center justify-between mb-8">
-          <div>
-            <h1 className="text-3xl font-bold text-white mb-2">Genres</h1>
-            <p className="text-spotify-text-gray">
-              Manage music genres and categories
-            </p>
-          </div>
-          <Button
-            onClick={() => setShowForm(true)}
-            className="bg-spotify-green hover:bg-spotify-green-hover text-black font-medium"
-          >
-            <Plus className="h-4 w-4 mr-2" />
+    <div className="px-6 py-6 space-y-6">
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <div>
+          <span className="text-xs font-bold uppercase tracking-wider text-[#1ed760]">
+            Admin Studio
+          </span>
+          <h1 className="text-3xl font-black tracking-tight text-white mt-0.5">
+            Genres ({genres.length})
+          </h1>
+        </div>
+        <Button variant="spotify" onClick={openCreateModal}>
+          <Plus className="h-4 w-4 mr-1.5" />
+          Add Genre
+        </Button>
+      </div>
+
+      {/* Search */}
+      <div className="max-w-md relative flex items-center bg-[#242424] rounded-full h-10 px-4">
+        <Search className="h-4 w-4 text-[#b3b3b3] mr-2.5 shrink-0" />
+        <input
+          type="text"
+          placeholder="Search genres..."
+          value={searchTerm}
+          onChange={(e) => setSearchTerm(e.target.value)}
+          className="w-full bg-transparent text-sm text-white placeholder:text-[#b3b3b3] focus:outline-none"
+        />
+      </div>
+
+      {error && (
+        <div className="p-3.5 rounded-md bg-[#f15e6c]/15 border border-[#f15e6c]/40 text-sm text-[#f15e6c]">
+          {error}
+        </div>
+      )}
+
+      {loading ? (
+        <div className="flex items-center justify-center py-20 text-[#b3b3b3] gap-2">
+          <Loader2 className="h-5 w-5 animate-spin text-[#1ed760]" />
+          <span>Loading genres...</span>
+        </div>
+      ) : filtered.length === 0 ? (
+        <div className="text-center py-16 bg-[#181818] border border-white/[0.06] rounded-lg">
+          <Music className="h-10 w-10 text-[#b3b3b3] mx-auto mb-3" />
+          <p className="text-white font-bold">No genres yet</p>
+          <p className="text-sm text-[#b3b3b3] mt-1 mb-4">
+            Create your first music genre to categorize tracks.
+          </p>
+          <Button variant="spotify" size="sm" onClick={openCreateModal}>
+            <Plus className="h-4 w-4 mr-1.5" />
             Add Genre
           </Button>
         </div>
-
-        {/* Search and Filters */}
-        <div className="flex flex-col sm:flex-row gap-4 mb-6">
-          <div className="flex-1">
-            <div className="relative">
-              <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-spotify-text-gray" />
-              <Input
-                type="text"
-                placeholder="Search genres..."
-                value={searchTerm}
-                onChange={(e) => setSearchTerm(e.target.value)}
-                className="pl-10 pr-4 bg-spotify-light-gray border-spotify-text-gray focus:border-spotify-green"
-              />
-            </div>
-          </div>
-          <div className="flex gap-2">
-            <select
-              value={filterColor}
-              onChange={(e) => setFilterColor(e.target.value)}
-              className="px-3 py-2 bg-spotify-light-gray border border-spotify-text-gray rounded-lg text-white focus:outline-none focus:border-spotify-green"
-            >
-              {colorOptions.map((option) => (
-                <option key={option.value} value={option.value}>
-                  {option.label}
-                </option>
-              ))}
-            </select>
-          </div>
-        </div>
-
-        {/* Error Message */}
-        {error && (
-          <div className="mb-6 p-4 bg-red-500/10 border border-red-500/20 rounded-lg text-red-400">
-            {error}
-          </div>
-        )}
-
-        {/* Genres Grid */}
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-          {filteredGenres.map((genre) => (
-            <Card
+      ) : (
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
+          {filtered.map((genre) => (
+            <div
               key={genre.id}
-              className="bg-spotify-light-gray border-spotify-text-gray hover:border-spotify-green/50 transition-all duration-200 group"
+              className="group bg-[#181818] hover:bg-[#222222] border border-white/[0.06] rounded-lg p-5 transition-colors flex flex-col justify-between gap-4"
             >
-              <CardHeader className="pb-3">
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-3">
-                    <div
-                      className="w-10 h-10 rounded-full flex items-center justify-center shadow-lg"
-                      style={{ backgroundColor: genre.color }}
-                    >
-                      <Music className="h-5 w-5 text-white" />
-                    </div>
-                    <div>
-                      <CardTitle className="text-white text-lg">
-                        {genre.name}
-                      </CardTitle>
-                      <p className="text-spotify-text-gray text-sm">
-                        {genre.songCount} songs
-                      </p>
-                    </div>
+              <div className="flex items-start justify-between gap-3">
+                <div className="flex items-center gap-3 min-w-0">
+                  <div
+                    className="w-11 h-11 rounded-md flex items-center justify-center shrink-0 shadow"
+                    style={{ backgroundColor: genre.color || "#1db954" }}
+                  >
+                    <Music className="h-5 w-5 text-white" />
                   </div>
-                  <div className="flex items-center gap-1">
-                    <Button
-                      variant="ghost"
-                      size="icon"
-                      onClick={() => handleEditGenre(genre)}
-                      className="h-8 w-8 text-spotify-text-gray hover:text-white hover:bg-white/10 opacity-0 group-hover:opacity-100 transition-all duration-200"
-                    >
-                      <Edit className="h-4 w-4" />
-                    </Button>
-                    <Button
-                      variant="ghost"
-                      size="icon"
-                      onClick={() => handleDeleteGenre(genre.id)}
-                      className="h-8 w-8 text-spotify-text-gray hover:text-red-400 hover:bg-red-500/10 opacity-0 group-hover:opacity-100 transition-all duration-200"
-                    >
-                      <Trash2 className="h-4 w-4" />
-                    </Button>
+                  <div className="min-w-0">
+                    <h3 className="text-base font-bold text-white truncate">
+                      {genre.name}
+                    </h3>
+                    <p className="text-xs text-[#b3b3b3]">
+                      {genre.songCount || 0} songs
+                    </p>
                   </div>
                 </div>
-              </CardHeader>
 
-              <CardContent>
-                {genre.description && (
-                  <p className="text-spotify-text-gray text-sm mb-4 line-clamp-2">
-                    {genre.description}
-                  </p>
-                )}
-
-                <div className="flex items-center justify-between text-xs text-spotify-text-gray">
-                  <span>Created: {genre.createdAt}</span>
-                  <span>Updated: {genre.updatedAt}</span>
+                <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
+                  <button
+                    type="button"
+                    onClick={() => openEditModal(genre)}
+                    className="p-1.5 rounded-md text-[#b3b3b3] hover:text-white hover:bg-white/10"
+                    title="Edit"
+                  >
+                    <Edit className="h-4 w-4" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleDelete(genre)}
+                    className="p-1.5 rounded-md text-[#b3b3b3] hover:text-[#f15e6c] hover:bg-[#f15e6c]/10"
+                    title="Delete"
+                  >
+                    <Trash2 className="h-4 w-4" />
+                  </button>
                 </div>
-              </CardContent>
-            </Card>
+              </div>
+
+              {genre.description && (
+                <p className="text-xs text-[#b3b3b3] line-clamp-2 leading-relaxed">
+                  {genre.description}
+                </p>
+              )}
+            </div>
           ))}
         </div>
+      )}
 
-        {/* Empty State */}
-        {filteredGenres.length === 0 && (
-          <div className="text-center py-12">
-            <Music className="h-16 w-16 text-spotify-text-gray mx-auto mb-4" />
-            <h3 className="text-xl font-semibold text-white mb-2">
-              {searchTerm || filterColor !== "all"
-                ? "No genres found"
-                : "No genres yet"}
-            </h3>
-            <p className="text-spotify-text-gray mb-6">
-              {searchTerm || filterColor !== "all"
-                ? "Try adjusting your search or filter criteria"
-                : "Get started by creating your first genre"}
-            </p>
-            {!searchTerm && filterColor === "all" && (
-              <Button
-                onClick={() => setShowForm(true)}
-                className="bg-spotify-green hover:bg-spotify-green-hover text-black font-medium"
+      {/* Create / Edit Modal */}
+      {showModal && (
+        <div className="fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="w-full max-w-md bg-[#181818] border border-white/10 rounded-xl p-6 space-y-5 shadow-2xl">
+            <div className="flex items-center justify-between">
+              <h2 className="text-xl font-bold text-white">
+                {editingGenre ? "Edit Genre" : "Add New Genre"}
+              </h2>
+              <button
+                type="button"
+                onClick={() => setShowModal(false)}
+                className="text-[#b3b3b3] hover:text-white"
               >
-                <Plus className="h-4 w-4 mr-2" />
-                Add First Genre
-              </Button>
-            )}
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+
+            <form onSubmit={handleSubmit} className="space-y-4">
+              <div className="space-y-1.5">
+                <label className="text-xs font-bold uppercase tracking-wider text-[#b3b3b3] block">
+                  Name *
+                </label>
+                <input
+                  type="text"
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
+                  placeholder="e.g. Pop, Hip-Hop, Indie"
+                  className="w-full form-input-enhanced"
+                />
+              </div>
+
+              <div className="space-y-1.5">
+                <label className="text-xs font-bold uppercase tracking-wider text-[#b3b3b3] block">
+                  Accent Color
+                </label>
+                <div className="flex items-center gap-2 flex-wrap">
+                  {PRESET_COLORS.map((c) => (
+                    <button
+                      key={c}
+                      type="button"
+                      onClick={() => setColor(c)}
+                      className={`w-8 h-8 rounded-full transition-transform ${
+                        color === c ? "ring-2 ring-white scale-110" : "opacity-80 hover:opacity-100"
+                      }`}
+                      style={{ backgroundColor: c }}
+                    />
+                  ))}
+                </div>
+              </div>
+
+              <div className="space-y-1.5">
+                <label className="text-xs font-bold uppercase tracking-wider text-[#b3b3b3] block">
+                  Description
+                </label>
+                <textarea
+                  rows={3}
+                  value={description}
+                  onChange={(e) => setDescription(e.target.value)}
+                  placeholder="Short description of this genre..."
+                  className="w-full rounded-md bg-[#121212] border border-[#727272] focus:border-white p-3 text-sm text-white placeholder:text-[#a7a7a7] focus:outline-none"
+                />
+              </div>
+
+              <div className="flex items-center justify-end gap-2 pt-2">
+                <Button
+                  type="button"
+                  variant="spotifySecondary"
+                  onClick={() => setShowModal(false)}
+                >
+                  Cancel
+                </Button>
+                <Button type="submit" variant="spotify" disabled={submitting}>
+                  {submitting ? "Saving..." : editingGenre ? "Save Changes" : "Create Genre"}
+                </Button>
+              </div>
+            </form>
           </div>
-        )}
-
-        {/* Stats */}
-        <div className="mt-8 grid grid-cols-1 md:grid-cols-3 gap-4">
-          <Card className="bg-spotify-light-gray border-spotify-text-gray">
-            <CardContent className="p-4">
-              <div className="flex items-center gap-3">
-                <div className="w-10 h-10 bg-spotify-green/20 rounded-full flex items-center justify-center">
-                  <Music className="h-5 w-5 text-spotify-green" />
-                </div>
-                <div>
-                  <p className="text-2xl font-bold text-white">
-                    {genres.length}
-                  </p>
-                  <p className="text-spotify-text-gray text-sm">Total Genres</p>
-                </div>
-              </div>
-            </CardContent>
-          </Card>
-
-          <Card className="bg-spotify-light-gray border-spotify-text-gray">
-            <CardContent className="p-4">
-              <div className="flex items-center gap-3">
-                <div className="w-10 h-10 bg-blue-500/20 rounded-full flex items-center justify-center">
-                  <Music className="h-5 w-5 text-blue-400" />
-                </div>
-                <div>
-                  <p className="text-2xl font-bold text-white">
-                    {genres.reduce(
-                      (sum, genre) => sum + (genre.songCount || 0),
-                      0
-                    )}
-                  </p>
-                  <p className="text-spotify-text-gray text-sm">Total Songs</p>
-                </div>
-              </div>
-            </CardContent>
-          </Card>
-
-          <Card className="bg-spotify-light-gray border-spotify-text-gray">
-            <CardContent className="p-4">
-              <div className="flex items-center gap-3">
-                <div className="w-10 h-10 bg-purple-500/20 rounded-full flex items-center justify-center">
-                  <Music className="h-5 w-5 text-purple-400" />
-                </div>
-                <div>
-                  <p className="text-2xl font-bold text-white">
-                    {Math.round(
-                      genres.reduce(
-                        (sum, genre) => sum + (genre.songCount || 0),
-                        0
-                      ) / genres.length
-                    ) || 0}
-                  </p>
-                  <p className="text-spotify-text-gray text-sm">
-                    Avg Songs/Genre
-                  </p>
-                </div>
-              </div>
-            </CardContent>
-          </Card>
         </div>
-      </div>
+      )}
 
       {ConfirmDialog}
     </div>

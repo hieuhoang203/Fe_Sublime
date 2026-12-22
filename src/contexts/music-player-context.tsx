@@ -1,13 +1,27 @@
 "use client";
 
-import React, { createContext, useContext, useState, useCallback } from "react";
+import React, {
+  createContext,
+  useContext,
+  useState,
+  useCallback,
+  useEffect,
+  useRef,
+} from "react";
+import {
+  AudioFxPreset,
+  AmbientLevels,
+  AudioStudioEngine,
+} from "@/lib/audio-studio";
+import { AXIOS_API } from "@/api/api.service";
 
-interface Song {
+export interface Song {
   id: string;
   title: string;
   artist: string;
   album: string;
   duration: number;
+  audioUrl?: string;
   coverUrl?: string;
   isLiked?: boolean;
   genre?: string;
@@ -17,34 +31,43 @@ interface Song {
 }
 
 interface MusicPlayerContextType {
-  // Current song
   currentSong: Song | null;
   setCurrentSong: (song: Song | null) => void;
-
-  // Playback state
   isPlaying: boolean;
   setIsPlaying: (playing: boolean) => void;
-
-  // Volume
+  currentTime: number;
+  duration: number;
   volume: number;
   setVolume: (volume: number) => void;
   isMuted: boolean;
   setIsMuted: (muted: boolean) => void;
-
-  // Playback modes
   isShuffled: boolean;
   setIsShuffled: (shuffled: boolean) => void;
   repeatMode: "none" | "one" | "all";
   setRepeatMode: (mode: "none" | "one" | "all") => void;
-
-  // Queue
   queue: Song[];
   setQueue: (queue: Song[]) => void;
   addToQueue: (song: Song) => void;
   removeFromQueue: (songId: string) => void;
   clearQueue: () => void;
 
+  // Real-time Audio FX & Ambient Mixer
+  fxPreset: AudioFxPreset;
+  setFxPreset: (preset: AudioFxPreset) => void;
+  ambientLevels: AmbientLevels;
+  setAmbientLevel: (key: keyof AmbientLevels, value: number) => void;
+
+  // Pomodoro & Smart Sleep Fade-out
+  pomodoroActive: boolean;
+  pomodoroMode: "focus" | "break";
+  pomodoroSecondsLeft: number;
+  togglePomodoro: () => void;
+  resetPomodoro: () => void;
+  sleepSecondsLeft: number | null;
+  setSleepTimerMinutes: (minutes: number | null) => void;
+
   // Player actions
+  playSong: (song: Song, list?: Song[]) => void;
   playPause: () => void;
   skipNext: () => void;
   skipPrevious: () => void;
@@ -64,13 +87,201 @@ export function MusicPlayerProvider({
 }: {
   children: React.ReactNode;
 }) {
-  const [currentSong, setCurrentSong] = useState<Song | null>(null);
+  const [currentSong, setCurrentSongState] = useState<Song | null>(null);
   const [isPlaying, setIsPlaying] = useState(false);
-  const [volume, setVolume] = useState(70);
+  const [currentTime, setCurrentTime] = useState(0);
+  const [duration, setDuration] = useState(0);
+  const [volume, setVolume] = useState(75);
   const [isMuted, setIsMuted] = useState(false);
   const [isShuffled, setIsShuffled] = useState(false);
   const [repeatMode, setRepeatMode] = useState<"none" | "one" | "all">("none");
   const [queue, setQueue] = useState<Song[]>([]);
+
+  // Audio Studio FX & Ambient state
+  const [fxPreset, setFxPresetState] = useState<AudioFxPreset>("normal");
+  const [ambientLevels, setAmbientLevels] = useState<AmbientLevels>({
+    rain: 0,
+    cafe: 0,
+    ocean: 0,
+  });
+
+  // Pomodoro (25m focus / 5m break) & Sleep Timer
+  const [pomodoroActive, setPomodoroActive] = useState(false);
+  const [pomodoroMode, setPomodoroMode] = useState<"focus" | "break">("focus");
+  const [pomodoroSecondsLeft, setPomodoroSecondsLeft] = useState(25 * 60);
+  const [sleepSecondsLeft, setSleepSecondsLeft] = useState<number | null>(null);
+
+  const audioRef = useRef<HTMLAudioElement | null>(null);
+  const studioRef = useRef<AudioStudioEngine | null>(null);
+
+  // Initialize HTML5 Audio element + Web Audio Studio Engine once on client
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const audio = new Audio();
+    audio.crossOrigin = "anonymous";
+    audio.preload = "metadata";
+    audioRef.current = audio;
+    studioRef.current = new AudioStudioEngine();
+
+    const onTimeUpdate = () => setCurrentTime(audio.currentTime || 0);
+    const onLoadedMeta = () => {
+      if (isFinite(audio.duration) && audio.duration > 0) {
+        setDuration(Math.floor(audio.duration));
+      }
+    };
+    const onEnded = () => {
+      setIsPlaying(false);
+    };
+
+    audio.addEventListener("timeupdate", onTimeUpdate);
+    audio.addEventListener("loadedmetadata", onLoadedMeta);
+    audio.addEventListener("ended", onEnded);
+
+    return () => {
+      audio.pause();
+      audio.removeEventListener("timeupdate", onTimeUpdate);
+      audio.removeEventListener("loadedmetadata", onLoadedMeta);
+      audio.removeEventListener("ended", onEnded);
+    };
+  }, []);
+
+  // Load new song into HTML5 Audio element
+  const setCurrentSong = useCallback((song: Song | null) => {
+    setCurrentSongState(song);
+    setCurrentTime(0);
+    setDuration(song?.duration || 0);
+    const audio = audioRef.current;
+    if (!audio) return;
+
+    if (song?.audioUrl) {
+      audio.src = song.audioUrl;
+      audio.load();
+      AXIOS_API.INTERACTION.recordPlay(song.id).catch(() => {});
+    } else {
+      audio.pause();
+      audio.removeAttribute("src");
+    }
+  }, []);
+
+  const playSong = useCallback(
+    (song: Song, list?: Song[]) => {
+      if (list && list.length > 0) {
+        setQueue(list);
+      }
+      if (currentSong?.id === song.id) {
+        setIsPlaying((p) => !p);
+      } else {
+        setCurrentSong(song);
+        setIsPlaying(true);
+      }
+    },
+    [currentSong?.id, setCurrentSong]
+  );
+
+  // Sync play/pause with real HTML5 audio OR fallback mock timer (for demo songs without audioUrl)
+  useEffect(() => {
+    const audio = audioRef.current;
+    if (currentSong?.audioUrl && audio) {
+      if (isPlaying) {
+        studioRef.current?.attachAudioElement(audio);
+        studioRef.current?.applyPreset(fxPreset, audio);
+        audio.play().catch(() => {});
+      } else {
+        audio.pause();
+      }
+      return;
+    }
+
+    // Fallback timer for songs that don't have a real MP3 URL yet
+    if (isPlaying && currentSong?.duration) {
+      const interval = setInterval(() => {
+        setCurrentTime((prev) =>
+          prev >= currentSong.duration ? 0 : prev + 1
+        );
+      }, 1000);
+      return () => clearInterval(interval);
+    }
+  }, [isPlaying, currentSong, fxPreset]);
+
+  // Sync volume & mute
+  useEffect(() => {
+    if (audioRef.current) {
+      audioRef.current.volume = isMuted ? 0 : Math.min(Math.max(volume / 100, 0), 1);
+    }
+  }, [volume, isMuted]);
+
+  // Apply FX preset live
+  const setFxPreset = useCallback((preset: AudioFxPreset) => {
+    setFxPresetState(preset);
+    if (audioRef.current) {
+      studioRef.current?.attachAudioElement(audioRef.current);
+      studioRef.current?.applyPreset(preset, audioRef.current);
+    }
+  }, []);
+
+  // Update Ambient Mixer live
+  const setAmbientLevel = useCallback(
+    (key: keyof AmbientLevels, value: number) => {
+      setAmbientLevels((prev) => {
+        const next = { ...prev, [key]: value };
+        studioRef.current?.setAmbientLevels(next);
+        return next;
+      });
+    },
+    []
+  );
+
+  // Pomodoro countdown
+  useEffect(() => {
+    if (!pomodoroActive) return;
+    const timer = setInterval(() => {
+      setPomodoroSecondsLeft((prev) => {
+        if (prev <= 1) {
+          const nextMode = pomodoroMode === "focus" ? "break" : "focus";
+          setPomodoroMode(nextMode);
+          return nextMode === "focus" ? 25 * 60 : 5 * 60;
+        }
+        return prev - 1;
+      });
+    }, 1000);
+    return () => clearInterval(timer);
+  }, [pomodoroActive, pomodoroMode]);
+
+  // Smart Sleep Timer with 30-second smooth volume fade-out
+  useEffect(() => {
+    if (sleepSecondsLeft === null) return;
+    const timer = setInterval(() => {
+      setSleepSecondsLeft((prev) => {
+        if (prev === null) return null;
+        if (prev <= 1) {
+          setIsPlaying(false);
+          setAmbientLevels({ rain: 0, cafe: 0, ocean: 0 });
+          studioRef.current?.setAmbientLevels({ rain: 0, cafe: 0, ocean: 0 });
+          return null;
+        }
+        if (prev <= 30 && audioRef.current && !isMuted) {
+          const ratio = prev / 30;
+          audioRef.current.volume = Math.max(0, (volume / 100) * ratio);
+        }
+        return prev - 1;
+      });
+    }, 1000);
+    return () => clearInterval(timer);
+  }, [sleepSecondsLeft, volume, isMuted]);
+
+  const togglePomodoro = useCallback(() => {
+    setPomodoroActive((prev) => !prev);
+  }, []);
+
+  const resetPomodoro = useCallback(() => {
+    setPomodoroActive(false);
+    setPomodoroMode("focus");
+    setPomodoroSecondsLeft(25 * 60);
+  }, []);
+
+  const setSleepTimerMinutes = useCallback((minutes: number | null) => {
+    setSleepSecondsLeft(minutes ? minutes * 60 : null);
+  }, []);
 
   const addToQueue = useCallback((song: Song) => {
     setQueue((prev) => [...prev, song]);
@@ -90,43 +301,41 @@ export function MusicPlayerProvider({
 
   const skipNext = useCallback(() => {
     if (queue.length === 0) return;
-
     const currentIndex = currentSong
       ? queue.findIndex((song) => song.id === currentSong.id)
       : -1;
-    let nextIndex = currentIndex + 1;
-
-    if (isShuffled) {
-      nextIndex = Math.floor(Math.random() * queue.length);
-    } else if (nextIndex >= queue.length) {
+    let nextIndex = isShuffled
+      ? Math.floor(Math.random() * queue.length)
+      : currentIndex + 1;
+    if (nextIndex >= queue.length) {
       nextIndex = repeatMode === "all" ? 0 : currentIndex;
     }
-
     if (nextIndex >= 0 && nextIndex < queue.length) {
       setCurrentSong(queue[nextIndex]);
+      setIsPlaying(true);
     }
-  }, [queue, currentSong, isShuffled, repeatMode]);
+  }, [queue, currentSong, isShuffled, repeatMode, setCurrentSong]);
 
   const skipPrevious = useCallback(() => {
     if (queue.length === 0) return;
-
     const currentIndex = currentSong
       ? queue.findIndex((song) => song.id === currentSong.id)
       : -1;
     let prevIndex = currentIndex - 1;
-
     if (prevIndex < 0) {
-      prevIndex = repeatMode === "all" ? queue.length - 1 : currentIndex;
+      prevIndex = repeatMode === "all" ? queue.length - 1 : 0;
     }
-
     if (prevIndex >= 0 && prevIndex < queue.length) {
       setCurrentSong(queue[prevIndex]);
+      setIsPlaying(true);
     }
-  }, [queue, currentSong, repeatMode]);
+  }, [queue, currentSong, repeatMode, setCurrentSong]);
 
   const seekTo = useCallback((position: number) => {
-    // This would typically control the actual audio element
-    console.log("Seek to:", position);
+    setCurrentTime(position);
+    if (audioRef.current && audioRef.current.src) {
+      audioRef.current.currentTime = position;
+    }
   }, []);
 
   const toggleMute = useCallback(() => {
@@ -138,58 +347,63 @@ export function MusicPlayerProvider({
   }, []);
 
   const toggleRepeat = useCallback(() => {
-    setRepeatMode((prev) => {
-      switch (prev) {
-        case "none":
-          return "all";
-        case "all":
-          return "one";
-        case "one":
-          return "none";
-        default:
-          return "none";
-      }
-    });
+    setRepeatMode((prev) =>
+      prev === "none" ? "all" : prev === "all" ? "one" : "none"
+    );
   }, []);
 
   const toggleLike = useCallback(() => {
-    if (currentSong) {
-      setCurrentSong((prev) =>
-        prev ? { ...prev, isLiked: !prev.isLiked } : null
-      );
-    }
+    if (!currentSong) return;
+    setCurrentSongState((prev) =>
+      prev ? { ...prev, isLiked: !prev.isLiked } : null
+    );
+    AXIOS_API.INTERACTION.toggleLike(currentSong.id).catch(() => {});
   }, [currentSong]);
 
-  const value: MusicPlayerContextType = {
-    currentSong,
-    setCurrentSong,
-    isPlaying,
-    setIsPlaying,
-    volume,
-    setVolume,
-    isMuted,
-    setIsMuted,
-    isShuffled,
-    setIsShuffled,
-    repeatMode,
-    setRepeatMode,
-    queue,
-    setQueue,
-    addToQueue,
-    removeFromQueue,
-    clearQueue,
-    playPause,
-    skipNext,
-    skipPrevious,
-    seekTo,
-    toggleMute,
-    toggleShuffle,
-    toggleRepeat,
-    toggleLike,
-  };
-
   return (
-    <MusicPlayerContext.Provider value={value}>
+    <MusicPlayerContext.Provider
+      value={{
+        currentSong,
+        setCurrentSong,
+        isPlaying,
+        setIsPlaying,
+        currentTime,
+        duration: duration || currentSong?.duration || 0,
+        volume,
+        setVolume,
+        isMuted,
+        setIsMuted,
+        isShuffled,
+        setIsShuffled,
+        repeatMode,
+        setRepeatMode,
+        queue,
+        setQueue,
+        addToQueue,
+        removeFromQueue,
+        clearQueue,
+        fxPreset,
+        setFxPreset,
+        ambientLevels,
+        setAmbientLevel,
+        pomodoroActive,
+        pomodoroMode,
+        pomodoroSecondsLeft,
+        togglePomodoro,
+        resetPomodoro,
+        sleepSecondsLeft,
+        setSleepTimerMinutes,
+        playSong,
+        playPause,
+        skipNext,
+        skipPrevious,
+        seekTo,
+        toggleMute,
+        toggleShuffle,
+        toggleRepeat,
+        toggleLike,
+      }}
+    >
       {children}
     </MusicPlayerContext.Provider>
   );

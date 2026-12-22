@@ -1,464 +1,210 @@
 "use client";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
+
+import { useState, useEffect, useCallback } from "react";
+import { AXIOS_API, AuthUser } from "@/api/api.service";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Avatar, AvatarImage, AvatarFallback } from "@/components/ui/avatar";
-import { ArtistForm } from "@/components/forms/artist-form";
-import { useConfirmDialog } from "@/components/ui/confirm-dialog";
 import {
-  Mic,
   Search,
-  Filter,
-  MoreHorizontal,
-  Edit,
-  Trash2,
-  UserCheck,
-  UserX,
-  Plus,
+  Mic2,
+  Check,
+  X,
+  Loader2,
   Music,
-  Users,
-  MapPin,
-  Calendar,
-  ExternalLink,
 } from "lucide-react";
-import { useState } from "react";
+import { cn } from "@/lib/utils";
 
 export default function AdminArtists() {
-  const [artistFormOpen, setArtistFormOpen] = useState(false);
-  const [editingArtist, setEditingArtist] = useState<any>(null);
-  const [loading, setLoading] = useState(false);
-  const [searchQuery, setSearchQuery] = useState("");
-  const [statusFilter, setStatusFilter] = useState<
-    "all" | "active" | "inactive"
-  >("all");
-  const { confirm, ConfirmDialog } = useConfirmDialog();
+  const [artists, setArtists] = useState<AuthUser[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [search, setSearch] = useState("");
+  const [statusFilter, setStatusFilter] = useState<"ALL" | "PENDING" | "ACTIVE" | "INACTIVE">("ALL");
 
-  const artists = [
-    {
-      id: "1",
-      name: "John Doe",
-      email: "john@example.com",
-      phone: "+1 234 567 8900",
-      status: "active" as const,
-      joinDate: "2024-01-15",
-      lastActive: "2 hours ago",
-      avatar: "",
-      bio: "Singer-songwriter with a passion for acoustic music",
-      location: "Los Angeles, CA",
-      genre: "pop",
-      followers: 12543,
-      totalSongs: 24,
-      socialLinks: {
-        instagram: "https://instagram.com/johndoe",
-        twitter: "https://twitter.com/johndoe",
-        youtube: "https://youtube.com/johndoe",
-        spotify: "https://open.spotify.com/artist/johndoe",
-      },
-    },
-    {
-      id: "2",
-      name: "Jane Smith",
-      email: "jane@example.com",
-      phone: "+1 234 567 8901",
-      status: "active" as const,
-      joinDate: "2024-01-10",
-      lastActive: "1 day ago",
-      avatar: "",
-      bio: "Electronic music producer and DJ",
-      location: "New York, NY",
-      genre: "electronic",
-      followers: 8567,
-      totalSongs: 18,
-      socialLinks: {
-        instagram: "https://instagram.com/janesmith",
-        twitter: "https://twitter.com/janesmith",
-        youtube: "https://youtube.com/janesmith",
-        spotify: "https://open.spotify.com/artist/janesmith",
-      },
-    },
-    {
-      id: "3",
-      name: "Mike Johnson",
-      email: "mike@example.com",
-      phone: "+1 234 567 8902",
-      status: "inactive" as const,
-      joinDate: "2024-01-05",
-      lastActive: "1 week ago",
-      avatar: "",
-      bio: "Rock guitarist and vocalist",
-      location: "Chicago, IL",
-      genre: "rock",
-      followers: 21000,
-      totalSongs: 35,
-      socialLinks: {
-        instagram: "https://instagram.com/mikejohnson",
-        twitter: "https://twitter.com/mikejohnson",
-        youtube: "https://youtube.com/mikejohnson",
-        spotify: "https://open.spotify.com/artist/mikejohnson",
-      },
-    },
-    {
-      id: "4",
-      name: "Sarah Wilson",
-      email: "sarah@example.com",
-      phone: "+1 234 567 8903",
-      status: "active" as const,
-      joinDate: "2024-01-20",
-      lastActive: "3 hours ago",
-      avatar: "",
-      bio: "Jazz vocalist and pianist",
-      location: "New Orleans, LA",
-      genre: "jazz",
-      followers: 15432,
-      totalSongs: 12,
-      socialLinks: {
-        instagram: "https://instagram.com/sarahwilson",
-        twitter: "https://twitter.com/sarahwilson",
-        youtube: "https://youtube.com/sarahwilson",
-        spotify: "https://open.spotify.com/artist/sarahwilson",
-      },
-    },
-    {
-      id: "5",
-      name: "David Brown",
-      email: "david@example.com",
-      phone: "+1 234 567 8904",
-      status: "active" as const,
-      joinDate: "2024-01-18",
-      lastActive: "5 minutes ago",
-      avatar: "",
-      bio: "Hip-hop artist and producer",
-      location: "Atlanta, GA",
-      genre: "hip-hop",
-      followers: 32000,
-      totalSongs: 28,
-      socialLinks: {
-        instagram: "https://instagram.com/davidbrown",
-        twitter: "https://twitter.com/davidbrown",
-        youtube: "https://youtube.com/davidbrown",
-        spotify: "https://open.spotify.com/artist/davidbrown",
-      },
-    },
-  ];
-
-  const handleArtistSubmit = async (data: any) => {
+  const fetchArtists = useCallback(async () => {
     setLoading(true);
-    // Simulate API call
-    await new Promise((resolve) => setTimeout(resolve, 1000));
-    console.log("Artist data:", data);
-    setLoading(false);
-    setArtistFormOpen(false);
-    setEditingArtist(null);
-  };
-
-  const handleAddArtist = () => {
-    setEditingArtist(null);
-    setArtistFormOpen(true);
-  };
-
-  const handleEditArtist = (artist: any) => {
-    setEditingArtist(artist);
-    setArtistFormOpen(true);
-  };
-
-  const handleToggleStatus = (artistId: string) => {
-    console.log("Toggle status for artist:", artistId);
-  };
-
-  const handleDeleteArtist = async (artistId: string) => {
-    const artist = artists.find((a) => a.id === artistId);
-    const confirmed = await confirm({
-      title: "Delete Artist",
-      description: `Are you sure you want to delete ${artist?.name}? This will also remove all their songs and albums. This action cannot be undone.`,
-      variant: "destructive",
-      confirmText: "Delete Artist",
-      cancelText: "Cancel",
-      onConfirm: () => {
-        console.log("Artist deleted:", artistId);
-        // Add actual delete logic here
-      },
-    });
-
-    if (confirmed) {
-      setLoading(true);
-      // Simulate API call
-      await new Promise((resolve) => setTimeout(resolve, 1000));
-      console.log("Artist deleted:", artistId);
+    setError(null);
+    try {
+      const res = await AXIOS_API.ADMIN_USER.getAll({ role: "ARTIST" });
+      if (res.result?.status && res.data) {
+        setArtists(res.data);
+      } else {
+        setError(res.result?.responseMessage || "Failed to load artists.");
+      }
+    } catch {
+      setError("Cannot reach backend server to load artists.");
+    } finally {
       setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    fetchArtists();
+  }, [fetchArtists]);
+
+  const handleUpdateStatus = async (artist: AuthUser, status: 1 | 2) => {
+    setError(null);
+    const res = await AXIOS_API.ADMIN_USER.updateStatus(artist.id, status);
+    if (res.result?.status && res.data) {
+      setArtists((prev) => prev.map((a) => (a.id === artist.id ? res.data! : a)));
+    } else {
+      setError(res.result?.responseMessage || "Failed to update artist status.");
     }
   };
 
-  const filteredArtists = artists.filter((artist) => {
-    const matchesSearch =
-      artist.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      artist.email.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      artist.genre.toLowerCase().includes(searchQuery.toLowerCase());
-    const matchesStatus =
-      statusFilter === "all" || artist.status === statusFilter;
-    return matchesSearch && matchesStatus;
+  const filtered = artists.filter((a) => {
+    const label = `${a.stageName || ""} ${a.firstName} ${a.lastName} ${a.email}`.toLowerCase();
+    const matchesSearch = label.includes(search.toLowerCase());
+    if (statusFilter === "PENDING") return matchesSearch && a.status === 0;
+    if (statusFilter === "ACTIVE") return matchesSearch && a.status === 1;
+    if (statusFilter === "INACTIVE") return matchesSearch && a.status === 2;
+    return matchesSearch;
   });
 
-  const getGenreColor = (genre: string) => {
-    const colors: { [key: string]: string } = {
-      pop: "bg-pink-500/20 text-pink-400",
-      rock: "bg-red-500/20 text-red-400",
-      "hip-hop": "bg-purple-500/20 text-purple-400",
-      electronic: "bg-blue-500/20 text-blue-400",
-      jazz: "bg-yellow-500/20 text-yellow-400",
-      classical: "bg-indigo-500/20 text-indigo-400",
-      country: "bg-green-500/20 text-green-400",
-      "r&b": "bg-orange-500/20 text-orange-400",
-      other: "bg-gray-500/20 text-gray-400",
-    };
-    return colors[genre] || colors.other;
-  };
+  const pendingCount = artists.filter((a) => a.status === 0).length;
 
   return (
-    <div className="p-6 space-y-6">
-      {/* Header */}
-      <div className="flex items-center justify-between">
+    <div className="px-6 py-6 space-y-6">
+      <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className="text-3xl font-bold text-white">Manage Artists</h1>
-          <p className="text-spotify-text-gray mt-2">
-            Manage artist profiles, music, and performance data
-          </p>
+          <span className="text-xs font-bold uppercase tracking-wider text-[#1ed760]">
+            Admin Studio
+          </span>
+          <h1 className="text-3xl font-black tracking-tight text-white mt-0.5">
+            Artists & Approvals ({artists.length})
+          </h1>
+          {pendingCount > 0 && (
+            <p className="text-sm text-amber-400 mt-1 font-medium">
+              {pendingCount} artist application(s) waiting for approval
+            </p>
+          )}
         </div>
       </div>
 
-      {/* Search and Filters */}
-      <Card className="bg-spotify-gray border-spotify-light-gray">
-        <CardContent className="p-6">
-          <div className="flex flex-col md:flex-row gap-4">
-            <div className="flex-1">
-              <div className="relative">
-                <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-white/70" />
-                <Input
-                  placeholder="Search artists by name, email, or genre..."
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                  className="pl-10 pr-4 bg-spotify-light-gray border border-spotify-light-gray text-white placeholder:text-spotify-text-gray focus:border-spotify-green focus:ring-2 focus:ring-spotify-green/20"
-                />
-              </div>
-            </div>
-            <div className="flex gap-2">
-              <Button
-                variant={
-                  statusFilter === "all" ? "spotify" : "spotifySecondary"
-                }
-                size="sm"
-                onClick={() => setStatusFilter("all")}
-              >
-                All
-              </Button>
-              <Button
-                variant={
-                  statusFilter === "active" ? "spotify" : "spotifySecondary"
-                }
-                size="sm"
-                onClick={() => setStatusFilter("active")}
-              >
-                Active
-              </Button>
-              <Button
-                variant={
-                  statusFilter === "inactive" ? "spotify" : "spotifySecondary"
-                }
-                size="sm"
-                onClick={() => setStatusFilter("inactive")}
-              >
-                Inactive
-              </Button>
-            </div>
-          </div>
-        </CardContent>
-      </Card>
+      {/* Filters */}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex items-center gap-2">
+          {(["ALL", "PENDING", "ACTIVE", "INACTIVE"] as const).map((tab) => (
+            <button
+              key={tab}
+              type="button"
+              onClick={() => setStatusFilter(tab)}
+              className={cn(
+                "px-3.5 py-1.5 rounded-full text-xs font-bold transition-colors",
+                statusFilter === tab
+                  ? "bg-white text-black"
+                  : "bg-[#232323] text-white hover:bg-[#2a2a2a]"
+              )}
+            >
+              {tab}
+            </button>
+          ))}
+        </div>
 
-      {/* Artists Table */}
-      <Card className="bg-spotify-gray border-spotify-light-gray">
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2 text-white">
-            <Mic className="h-5 w-5 text-spotify-green" />
-            Artists ({filteredArtists.length})
-          </CardTitle>
-          <CardDescription className="text-spotify-text-gray">
-            Manage artist profiles and their music content
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="p-0">
-          <div className="overflow-x-auto">
-            <table className="w-full">
-              <thead className="border-b border-spotify-light-gray">
-                <tr>
-                  <th className="text-left p-4 text-sm font-medium text-spotify-text-gray">
-                    Artist
-                  </th>
-                  <th className="text-left p-4 text-sm font-medium text-spotify-text-gray">
-                    Genre
-                  </th>
-                  <th className="text-left p-4 text-sm font-medium text-spotify-text-gray">
-                    Followers
-                  </th>
-                  <th className="text-left p-4 text-sm font-medium text-spotify-text-gray">
-                    Songs
-                  </th>
-                  <th className="text-left p-4 text-sm font-medium text-spotify-text-gray">
-                    Status
-                  </th>
-                  <th className="text-left p-4 text-sm font-medium text-spotify-text-gray">
-                    Last Active
-                  </th>
-                  <th className="text-left p-4 text-sm font-medium text-spotify-text-gray">
-                    Actions
-                  </th>
-                </tr>
-              </thead>
-              <tbody>
-                {filteredArtists.map((artist) => (
-                  <tr
-                    key={artist.id}
-                    className="border-b border-spotify-light-gray hover:bg-spotify-hover transition-colors"
-                  >
-                    <td className="p-4">
-                      <div className="flex items-center gap-3">
-                        <Avatar className="h-10 w-10">
-                          <AvatarImage src={artist.avatar} alt={artist.name} />
-                          <AvatarFallback className="bg-spotify-light-gray text-spotify-green font-semibold">
-                            {artist.name.charAt(0).toUpperCase()}
-                          </AvatarFallback>
-                        </Avatar>
-                        <div>
-                          <p className="font-medium text-white">
-                            {artist.name}
-                          </p>
-                          <p className="text-sm text-spotify-text-gray">
-                            {artist.email}
-                          </p>
-                          {artist.location && (
-                            <div className="flex items-center gap-1 text-xs text-spotify-text-gray">
-                              <MapPin className="h-3 w-3" />
-                              {artist.location}
-                            </div>
-                          )}
-                        </div>
-                      </div>
-                    </td>
-                    <td className="p-4">
-                      <span
-                        className={`px-2 py-1 rounded-full text-xs font-medium ${getGenreColor(
-                          artist.genre
-                        )}`}
-                      >
-                        {artist.genre.charAt(0).toUpperCase() +
-                          artist.genre.slice(1)}
-                      </span>
-                    </td>
-                    <td className="p-4">
-                      <div className="flex items-center gap-1 text-sm text-white">
-                        <Users className="h-4 w-4 text-white/70" />
-                        {artist.followers.toLocaleString()}
-                      </div>
-                    </td>
-                    <td className="p-4">
-                      <div className="flex items-center gap-1 text-sm text-white">
-                        <Music className="h-4 w-4 text-white/70" />
-                        {artist.totalSongs}
-                      </div>
-                    </td>
-                    <td className="p-4">
-                      <span
-                        className={`px-2 py-1 rounded-full text-xs font-medium ${
-                          artist.status === "active"
-                            ? "bg-green-500/20 text-green-400"
-                            : "bg-red-500/20 text-red-400"
-                        }`}
-                      >
-                        {artist.status.charAt(0).toUpperCase() +
-                          artist.status.slice(1)}
-                      </span>
-                    </td>
-                    <td className="p-4 text-sm text-spotify-text-gray">
-                      {artist.lastActive}
-                    </td>
-                    <td className="p-4">
-                      <div className="flex items-center gap-2">
-                        <Button
-                          variant="ghost"
-                          size="icon"
-                          className="h-8 w-8 text-blue-400 hover:text-blue-300 hover:bg-blue-400/10"
-                          onClick={() => handleEditArtist(artist)}
-                        >
-                          <Edit className="h-4 w-4" />
-                        </Button>
-                        <Button
-                          variant="ghost"
-                          size="icon"
-                          className="h-8 w-8 text-yellow-400 hover:text-yellow-300 hover:bg-yellow-400/10"
-                          onClick={() => handleToggleStatus(artist.id)}
-                        >
-                          {artist.status === "active" ? (
-                            <UserX className="h-4 w-4" />
-                          ) : (
-                            <UserCheck className="h-4 w-4" />
-                          )}
-                        </Button>
-                        <Button
-                          variant="ghost"
-                          size="icon"
-                          className="h-8 w-8 text-red-400 hover:text-red-300 hover:bg-red-400/10"
-                          onClick={() => handleDeleteArtist(artist.id)}
-                        >
-                          <Trash2 className="h-4 w-4" />
-                        </Button>
-                        {artist.socialLinks?.spotify && (
-                          <Button
-                            variant="ghost"
-                            size="icon"
-                            className="h-8 w-8 text-green-400 hover:text-green-300 hover:bg-green-400/10"
-                            onClick={() =>
-                              window.open(artist.socialLinks.spotify, "_blank")
-                            }
-                          >
-                            <ExternalLink className="h-4 w-4" />
-                          </Button>
-                        )}
-                      </div>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </CardContent>
-      </Card>
-
-      {/* Add Artist Button */}
-      <div className="mt-6 flex justify-end">
-        <Button
-          onClick={handleAddArtist}
-          className="bg-gradient-to-r from-spotify-green to-spotify-green-hover hover:from-spotify-green-hover hover:to-spotify-green text-black font-bold"
-        >
-          <Plus className="h-4 w-4 mr-2" />
-          Add New Artist
-        </Button>
+        <div className="relative flex items-center bg-[#242424] rounded-full h-10 px-4 w-72">
+          <Search className="h-4 w-4 text-[#b3b3b3] mr-2.5 shrink-0" />
+          <input
+            type="text"
+            placeholder="Search stage name or email..."
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            className="w-full bg-transparent text-sm text-white placeholder:text-[#b3b3b3] focus:outline-none"
+          />
+        </div>
       </div>
 
-      {/* Artist Form */}
-      <ArtistForm
-        open={artistFormOpen}
-        onOpenChange={setArtistFormOpen}
-        onSubmit={handleArtistSubmit}
-        initialData={editingArtist}
-        loading={loading}
-      />
+      {error && (
+        <div className="p-3.5 rounded-md bg-[#f15e6c]/15 border border-[#f15e6c]/40 text-sm text-[#f15e6c]">
+          {error}
+        </div>
+      )}
 
-      {/* Confirm Dialog */}
-      {ConfirmDialog}
+      {loading ? (
+        <div className="flex items-center justify-center py-20 text-[#b3b3b3] gap-2">
+          <Loader2 className="h-5 w-5 animate-spin text-[#1ed760]" />
+          <span>Loading artists...</span>
+        </div>
+      ) : filtered.length === 0 ? (
+        <div className="text-center py-16 bg-[#181818] border border-white/[0.06] rounded-lg">
+          <Mic2 className="h-10 w-10 text-[#b3b3b3] mx-auto mb-3" />
+          <p className="text-white font-bold">No artists found</p>
+          <p className="text-sm text-[#b3b3b3] mt-1">
+            New artists who sign up will appear here for approval.
+          </p>
+        </div>
+      ) : (
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+          {filtered.map((artist) => (
+            <div
+              key={artist.id}
+              className="bg-[#181818] border border-white/[0.06] rounded-lg p-5 flex flex-col justify-between gap-4"
+            >
+              <div className="flex items-start justify-between gap-3">
+                <div className="flex items-center gap-3.5 min-w-0">
+                  <div className="w-12 h-12 rounded-full bg-gradient-to-br from-[#1db954] to-[#064e3b] flex items-center justify-center shrink-0">
+                    <Mic2 className="h-5 w-5 text-white" />
+                  </div>
+                  <div className="min-w-0">
+                    <h3 className="text-base font-bold text-white truncate">
+                      {artist.stageName || `${artist.firstName} ${artist.lastName}`}
+                    </h3>
+                    <p className="text-xs text-[#b3b3b3] truncate">
+                      {artist.firstName} {artist.lastName} • {artist.email}
+                    </p>
+                  </div>
+                </div>
+
+                <span
+                  className={cn(
+                    "text-[11px] font-bold px-2.5 py-0.5 rounded-full shrink-0",
+                    artist.status === 1
+                      ? "bg-[#1ed760]/15 text-[#1ed760]"
+                      : artist.status === 0
+                      ? "bg-amber-500/15 text-amber-400"
+                      : "bg-[#f15e6c]/15 text-[#f15e6c]"
+                  )}
+                >
+                  {artist.status === 1
+                    ? "Approved"
+                    : artist.status === 0
+                    ? "Pending"
+                    : "Suspended"}
+                </span>
+              </div>
+
+              <div className="flex items-center justify-between pt-3 border-t border-white/[0.06]">
+                <span className="text-xs text-[#b3b3b3] flex items-center gap-1.5">
+                  <Music className="h-3.5 w-3.5 text-[#1ed760]" />
+                  {artist.totalSongs || 0} songs
+                </span>
+
+                <div className="flex items-center gap-2">
+                  {artist.status !== 1 && (
+                    <Button
+                      size="sm"
+                      variant="spotify"
+                      onClick={() => handleUpdateStatus(artist, 1)}
+                    >
+                      <Check className="h-3.5 w-3.5 mr-1" />
+                      Approve
+                    </Button>
+                  )}
+                  {artist.status !== 2 && (
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={() => handleUpdateStatus(artist, 2)}
+                      className="text-[#f15e6c] border-[#f15e6c]/40 hover:border-[#f15e6c]"
+                    >
+                      <X className="h-3.5 w-3.5 mr-1" />
+                      Suspend
+                    </Button>
+                  )}
+                </div>
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
     </div>
   );
 }

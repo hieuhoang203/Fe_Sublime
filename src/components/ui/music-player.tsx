@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { useState, useRef, useEffect } from "react";
+import { useState, useRef } from "react";
 import {
   Play,
   Pause,
@@ -14,12 +14,18 @@ import {
   Repeat,
   Repeat1,
   Heart,
-  Maximize2,
-  ListMusic,
   PanelRight,
   Music,
+  Sliders,
+  Timer,
+  CloudRain,
+  Coffee,
+  Waves,
+  RotateCcw,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { useMusicPlayer } from "@/contexts/music-player-context";
+import { AudioFxPreset } from "@/lib/audio-studio";
 
 interface Song {
   id: string;
@@ -27,6 +33,7 @@ interface Song {
   artist: string;
   album: string;
   duration: number;
+  audioUrl?: string;
   coverUrl?: string;
   isLiked?: boolean;
 }
@@ -53,18 +60,19 @@ interface MusicPlayerProps {
   onNowPlayingToggle?: () => void;
 }
 
+const FX_PRESETS: { id: AudioFxPreset; label: string }[] = [
+  { id: "normal", label: "Normal" },
+  { id: "slowed-reverb", label: "Slowed + Reverb" },
+  { id: "nightcore", label: "Nightcore" },
+  { id: "bass-boost", label: "Bass Boost" },
+  { id: "8d", label: "8D Audio" },
+  { id: "vocal", label: "Vocal Focus" },
+];
+
 export function MusicPlayer({
-  currentSong = {
-    id: "1",
-    title: "Summer Vibes",
-    artist: "John Doe",
-    album: "Summer Collection",
-    duration: 225,
-    coverUrl: "",
-    isLiked: true,
-  },
+  currentSong,
   isPlaying = false,
-  volume = 70,
+  volume = 75,
   isMuted = false,
   isShuffled = false,
   repeatMode = "none",
@@ -78,29 +86,31 @@ export function MusicPlayer({
   onRepeatToggle,
   onLikeToggle,
   onSeek,
-  onExpand,
-  onQueueToggle,
   onNowPlayingToggle,
 }: MusicPlayerProps) {
-  const [currentTime, setCurrentTime] = useState(0);
-  const [isDragging, setIsDragging] = useState(false);
+  const {
+    currentTime,
+    duration,
+    fxPreset,
+    setFxPreset,
+    ambientLevels,
+    setAmbientLevel,
+    pomodoroActive,
+    pomodoroMode,
+    pomodoroSecondsLeft,
+    togglePomodoro,
+    resetPomodoro,
+    sleepSecondsLeft,
+    setSleepTimerMinutes,
+  } = useMusicPlayer();
+
+  const [openPopover, setOpenPopover] = useState<"fx" | "timer" | null>(null);
   const progressRef = useRef<HTMLDivElement>(null);
   const volumeRef = useRef<HTMLDivElement>(null);
 
-  useEffect(() => {
-    setCurrentTime(0);
-  }, [currentSong?.id]);
-
-  useEffect(() => {
-    if (isPlaying && !isDragging && currentSong?.duration) {
-      const interval = setInterval(() => {
-        setCurrentTime((prev) =>
-          prev >= currentSong.duration ? 0 : prev + 1
-        );
-      }, 1000);
-      return () => clearInterval(interval);
-    }
-  }, [isPlaying, isDragging, currentSong?.duration]);
+  const totalDuration = duration || currentSong?.duration || 0;
+  const progressPercent =
+    totalDuration > 0 ? Math.min((currentTime / totalDuration) * 100, 100) : 0;
 
   const formatTime = (seconds: number) => {
     const mins = Math.floor(seconds / 60);
@@ -108,20 +118,14 @@ export function MusicPlayer({
     return `${mins}:${secs.toString().padStart(2, "0")}`;
   };
 
-  const progressPercent = currentSong?.duration
-    ? Math.min((currentTime / currentSong.duration) * 100, 100)
-    : 0;
-
   const updateProgressFromClientX = (clientX: number) => {
-    if (!progressRef.current || !currentSong?.duration) return;
+    if (!progressRef.current || !totalDuration) return;
     const rect = progressRef.current.getBoundingClientRect();
     const percentage = Math.min(
       Math.max((clientX - rect.left) / rect.width, 0),
       1
     );
-    const newTime = percentage * currentSong.duration;
-    setCurrentTime(newTime);
-    onSeek?.(newTime);
+    onSeek?.(percentage * totalDuration);
   };
 
   const updateVolumeFromClientX = (clientX: number) => {
@@ -134,9 +138,15 @@ export function MusicPlayer({
   };
 
   const effectiveVolume = isMuted ? 0 : volume;
+  const hasActiveFx =
+    fxPreset !== "normal" ||
+    ambientLevels.rain > 0 ||
+    ambientLevels.cafe > 0 ||
+    ambientLevels.ocean > 0;
+  const hasActiveTimer = pomodoroActive || sleepSecondsLeft !== null;
 
   return (
-    <footer className="h-[76px] shrink-0 bg-black px-4 flex items-center justify-between gap-4">
+    <footer className="h-[76px] shrink-0 bg-black px-4 flex items-center justify-between gap-4 relative z-40">
       {/* Left: Square Album Cover + Track Info + Like */}
       <div className="flex items-center gap-3.5 w-[30%] min-w-[180px]">
         <button
@@ -162,7 +172,7 @@ export function MusicPlayer({
           <button
             type="button"
             onClick={onNowPlayingToggle}
-            className="text-sm font-medium text-white hover:underline truncate block text-left max-w-[180px] lg:max-w-[220px]"
+            className="text-sm font-medium text-white hover:underline truncate block text-left max-w-[170px] lg:max-w-[210px]"
           >
             {currentSong?.title || "No track selected"}
           </button>
@@ -272,13 +282,10 @@ export function MusicPlayer({
             className="flex-1 h-3 flex items-center cursor-pointer group progress-bar-container"
             onMouseDown={(e) => {
               e.preventDefault();
-              setIsDragging(true);
               updateProgressFromClientX(e.clientX);
-
               const handleMove = (ev: MouseEvent) =>
                 updateProgressFromClientX(ev.clientX);
               const handleUp = () => {
-                setIsDragging(false);
                 document.removeEventListener("mousemove", handleMove);
                 document.removeEventListener("mouseup", handleUp);
               };
@@ -297,17 +304,65 @@ export function MusicPlayer({
           </div>
 
           <span className="text-[11px] text-[#a7a7a7] time-label text-left">
-            {formatTime(currentSong?.duration || 0)}
+            {formatTime(totalDuration)}
           </span>
         </div>
       </div>
 
-      {/* Right: Now Playing Toggle + Queue + Volume + Fullscreen */}
-      <div className="flex items-center justify-end gap-3 w-[30%] min-w-[180px]">
+      {/* Right: Audio FX Studio + Focus/Sleep Timer + Now Playing + Volume */}
+      <div className="flex items-center justify-end gap-2.5 w-[30%] min-w-[200px] relative">
+        {/* Audio FX & Ambient Mixer Trigger */}
+        <button
+          type="button"
+          onClick={() =>
+            setOpenPopover((prev) => (prev === "fx" ? null : "fx"))
+          }
+          title="Audio FX & Ambient Mixer"
+          className={cn(
+            "relative p-1.5 transition-colors",
+            hasActiveFx || openPopover === "fx"
+              ? "text-[#1ed760]"
+              : "text-[#b3b3b3] hover:text-white"
+          )}
+        >
+          <Sliders className="h-4 w-4" />
+          {hasActiveFx && (
+            <span className="absolute -bottom-0.5 left-1/2 -translate-x-1/2 w-1 h-1 rounded-full bg-[#1ed760]" />
+          )}
+        </button>
+
+        {/* Pomodoro & Sleep Fade-out Trigger */}
+        <button
+          type="button"
+          onClick={() =>
+            setOpenPopover((prev) => (prev === "timer" ? null : "timer"))
+          }
+          title="Pomodoro & Sleep Timer"
+          className={cn(
+            "relative p-1.5 flex items-center gap-1 transition-colors",
+            hasActiveTimer || openPopover === "timer"
+              ? "text-[#1ed760]"
+              : "text-[#b3b3b3] hover:text-white"
+          )}
+        >
+          <Timer className="h-4 w-4" />
+          {pomodoroActive && (
+            <span className="text-[10px] font-bold tabular-nums">
+              {formatTime(pomodoroSecondsLeft)}
+            </span>
+          )}
+          {!pomodoroActive && sleepSecondsLeft !== null && (
+            <span className="text-[10px] font-bold tabular-nums">
+              {formatTime(sleepSecondsLeft)}
+            </span>
+          )}
+        </button>
+
+        {/* Now Playing View Toggle */}
         <button
           type="button"
           onClick={onNowPlayingToggle}
-          title="Now Playing View"
+          title="Now Playing & Moments"
           className={cn(
             "relative p-1.5 transition-colors",
             isNowPlayingOpen
@@ -321,15 +376,7 @@ export function MusicPlayer({
           )}
         </button>
 
-        <button
-          type="button"
-          onClick={onQueueToggle}
-          title="Queue"
-          className="p-1.5 text-[#b3b3b3] hover:text-white transition-colors"
-        >
-          <ListMusic className="h-4 w-4" />
-        </button>
-
+        {/* Volume */}
         <div className="flex items-center gap-2">
           <button
             type="button"
@@ -348,7 +395,7 @@ export function MusicPlayer({
 
           <div
             ref={volumeRef}
-            className="w-24 h-3 flex items-center cursor-pointer group"
+            className="w-20 lg:w-24 h-3 flex items-center cursor-pointer group"
             onMouseDown={(e) => {
               e.preventDefault();
               updateVolumeFromClientX(e.clientX);
@@ -373,14 +420,138 @@ export function MusicPlayer({
           </div>
         </div>
 
-        <button
-          type="button"
-          onClick={onExpand}
-          title="Full screen"
-          className="p-1.5 text-[#b3b3b3] hover:text-white transition-colors hidden xl:flex"
-        >
-          <Maximize2 className="h-4 w-4" />
-        </button>
+        {/* Floating Popover: Audio FX & Ambient Mixer */}
+        {openPopover === "fx" && (
+          <div className="absolute bottom-14 right-0 w-80 bg-[#1f1f1f] border border-white/10 rounded-xl p-4 shadow-2xl space-y-4 z-50">
+            <div className="flex items-center justify-between">
+              <span className="text-sm font-bold text-white">
+                Audio FX Studio
+              </span>
+              <button
+                type="button"
+                onClick={() => {
+                  setFxPreset("normal");
+                  setAmbientLevel("rain", 0);
+                  setAmbientLevel("cafe", 0);
+                  setAmbientLevel("ocean", 0);
+                }}
+                className="text-[11px] text-[#b3b3b3] hover:text-white"
+              >
+                Reset all
+              </button>
+            </div>
+
+            <div className="grid grid-cols-2 gap-1.5">
+              {FX_PRESETS.map((p) => (
+                <button
+                  key={p.id}
+                  type="button"
+                  onClick={() => setFxPreset(p.id)}
+                  className={cn(
+                    "px-3 py-1.5 rounded-md text-xs font-semibold transition-colors text-left",
+                    fxPreset === p.id
+                      ? "bg-[#1ed760] text-black"
+                      : "bg-[#2a2a2a] text-white hover:bg-[#333333]"
+                  )}
+                >
+                  {p.label}
+                </button>
+              ))}
+            </div>
+
+            <div className="border-t border-white/10 pt-3 space-y-2.5">
+              <span className="text-xs font-bold uppercase tracking-wider text-[#b3b3b3] block">
+                Ambient Sound Mixer
+              </span>
+
+              {[
+                { key: "rain" as const, label: "Rain", icon: CloudRain },
+                { key: "cafe" as const, label: "Lo-fi Cafe", icon: Coffee },
+                { key: "ocean" as const, label: "Ocean Waves", icon: Waves },
+              ].map((amb) => (
+                <div key={amb.key} className="flex items-center gap-2.5">
+                  <amb.icon className="h-4 w-4 text-[#1ed760] shrink-0" />
+                  <span className="text-xs text-white w-20">{amb.label}</span>
+                  <input
+                    type="range"
+                    min={0}
+                    max={100}
+                    value={ambientLevels[amb.key]}
+                    onChange={(e) =>
+                      setAmbientLevel(amb.key, Number(e.target.value))
+                    }
+                    className="flex-1 accent-[#1ed760] h-1 cursor-pointer"
+                  />
+                  <span className="text-[11px] text-[#b3b3b3] w-7 text-right tabular-nums">
+                    {ambientLevels[amb.key]}%
+                  </span>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {/* Floating Popover: Pomodoro & Sleep Fade-out */}
+        {openPopover === "timer" && (
+          <div className="absolute bottom-14 right-0 w-72 bg-[#1f1f1f] border border-white/10 rounded-xl p-4 shadow-2xl space-y-4 z-50">
+            <div className="space-y-2">
+              <div className="flex items-center justify-between">
+                <span className="text-sm font-bold text-white">
+                  Pomodoro Focus
+                </span>
+                <span className="text-[11px] font-bold uppercase px-2 py-0.5 rounded-full bg-[#1ed760]/15 text-[#1ed760]">
+                  {pomodoroMode}
+                </span>
+              </div>
+              <div className="text-3xl font-black text-white tabular-nums text-center py-2 bg-[#121212] rounded-lg">
+                {formatTime(pomodoroSecondsLeft)}
+              </div>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={togglePomodoro}
+                  className="flex-1 py-1.5 rounded-full bg-[#1ed760] hover:bg-[#3be477] text-black text-xs font-bold transition-colors"
+                >
+                  {pomodoroActive ? "Pause" : "Start Focus"}
+                </button>
+                <button
+                  type="button"
+                  onClick={resetPomodoro}
+                  className="p-1.5 rounded-full bg-[#2a2a2a] hover:bg-[#383838] text-white"
+                  title="Reset"
+                >
+                  <RotateCcw className="h-4 w-4" />
+                </button>
+              </div>
+            </div>
+
+            <div className="border-t border-white/10 pt-3 space-y-2">
+              <span className="text-xs font-bold uppercase tracking-wider text-[#b3b3b3] block">
+                Smart Sleep Timer (30s fade-out)
+              </span>
+              <div className="grid grid-cols-4 gap-1.5">
+                {[null, 15, 30, 60].map((min) => (
+                  <button
+                    key={String(min)}
+                    type="button"
+                    onClick={() => setSleepTimerMinutes(min)}
+                    className={cn(
+                      "py-1.5 rounded-md text-xs font-semibold transition-colors",
+                      (min === null && sleepSecondsLeft === null) ||
+                        (min !== null &&
+                          sleepSecondsLeft !== null &&
+                          Math.ceil(sleepSecondsLeft / 60) === min)
+                        ? "bg-white text-black"
+                        : "bg-[#2a2a2a] text-white hover:bg-[#333333]"
+                    )}
+                  >
+                    {min === null ? "Off" : `${min}m`}
+                  </button>
+                ))}
+              </div>
+            </div>
+          </div>
+        )}
       </div>
     </footer>
   );

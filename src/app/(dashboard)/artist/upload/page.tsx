@@ -1,163 +1,355 @@
 "use client";
 
-import { MainLayout } from "@/components/layout/main-layout";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
+import { useState, useEffect } from "react";
+import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
-import { SongForm } from "@/components/forms/song-form";
-import { AlbumForm } from "@/components/forms/album-form";
-import { Upload, Music, Album, Plus } from "lucide-react";
-import { useState } from "react";
+import { AXIOS_API, GenreItem } from "@/api/api.service";
+import { uploadToCloudinary } from "@/lib/cloudinary-upload";
+import {
+  Upload,
+  Music,
+  Image as ImageIcon,
+  CheckCircle2,
+  Loader2,
+  FileAudio,
+} from "lucide-react";
 
 export default function ArtistUpload() {
-  const [showSongForm, setShowSongForm] = useState(false);
-  const [showAlbumForm, setShowAlbumForm] = useState(false);
-  const [uploadType, setUploadType] = useState<"song" | "album" | null>(null);
+  const router = useRouter();
+  const [genres, setGenres] = useState<GenreItem[]>([]);
+  const [name, setName] = useState("");
+  const [genreId, setGenreId] = useState("");
+  const [releaseDate, setReleaseDate] = useState(
+    new Date().toISOString().split("T")[0]
+  );
+  const [description, setDescription] = useState("");
+  const [lyrics, setLyrics] = useState("");
 
-  const handleSongSubmit = (data: any) => {
-    console.log("Song uploaded:", data);
-    setShowSongForm(false);
-    // Handle song upload logic here
+  // Files & Cloudinary upload state
+  const [audioFile, setAudioFile] = useState<File | null>(null);
+  const [coverFile, setCoverFile] = useState<File | null>(null);
+  const [coverPreview, setCoverPreview] = useState<string | null>(null);
+  const [audioProgress, setAudioProgress] = useState(0);
+  const [coverProgress, setCoverProgress] = useState(0);
+
+  const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [successMsg, setSuccessMsg] = useState<string | null>(null);
+
+  useEffect(() => {
+    AXIOS_API.GENRE.getAll()
+      .then((res) => {
+        if (res.result?.status && res.data) {
+          setGenres(res.data);
+        }
+      })
+      .catch(() => {});
+  }, []);
+
+  const handleCoverChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setCoverFile(file);
+    setCoverPreview(URL.createObjectURL(file));
   };
 
-  const handleAlbumSubmit = (data: any) => {
-    console.log("Album created:", data);
-    setShowAlbumForm(false);
-    // Handle album creation logic here
+  const handleAudioChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setAudioFile(file);
+    if (!name.trim()) {
+      setName(file.name.replace(/\.[^/.]+$/, ""));
+    }
   };
 
-  const handleUploadType = (type: "song" | "album") => {
-    setUploadType(type);
-    if (type === "song") {
-      setShowSongForm(true);
-    } else {
-      setShowAlbumForm(true);
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setError(null);
+    setSuccessMsg(null);
+
+    if (!name.trim()) {
+      setError("Please enter a track title.");
+      return;
+    }
+    if (!audioFile) {
+      setError("Please select an audio file (MP3, WAV, OGG).");
+      return;
+    }
+
+    setSubmitting(true);
+    setAudioProgress(0);
+    setCoverProgress(0);
+
+    try {
+      // 1. Direct signed upload of Audio -> Cloudinary folder "songs"
+      const audioUploaded = await uploadToCloudinary(
+        audioFile,
+        "song",
+        (pct) => setAudioProgress(pct)
+      );
+
+      // 2. Direct signed upload of Cover Art -> Cloudinary folder "avt-songs"
+      let avatarUrl: string | undefined;
+      if (coverFile) {
+        const coverUploaded = await uploadToCloudinary(
+          coverFile,
+          "song-avatar",
+          (pct) => setCoverProgress(pct)
+        );
+        avatarUrl = coverUploaded.url;
+      }
+
+      // 3. Save Song metadata to Spring Boot Backend
+      const res = await AXIOS_API.SONG.createByArtist({
+        name: name.trim(),
+        audio: audioUploaded.url,
+        avatar: avatarUrl,
+        duration: audioUploaded.duration || 0,
+        genreId: genreId || undefined,
+        description: description.trim(),
+        lyrics: lyrics.trim() || undefined,
+        releaseDate,
+      });
+
+      if (!res.result?.status) {
+        throw new Error(res.result?.responseMessage || "Failed to save song.");
+      }
+
+      setSuccessMsg(
+        "Track uploaded successfully! It is now pending admin approval."
+      );
+      setTimeout(() => router.push("/artist/songs"), 1200);
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : "Upload failed. Please try again."
+      );
+    } finally {
+      setSubmitting(false);
     }
   };
 
   return (
-    <div className="p-6 space-y-6">
-      {/* Header */}
+    <div className="px-6 py-6 max-w-4xl mx-auto space-y-6">
       <div>
-        <h1 className="text-3xl font-bold text-white">Upload Music</h1>
-        <p className="text-spotify-text-gray mt-2">
-          Share your music with the world
+        <span className="text-xs font-bold uppercase tracking-wider text-[#1ed760]">
+          Sublime for Artists
+        </span>
+        <h1 className="text-3xl font-black tracking-tight text-white mt-0.5">
+          Upload Track
+        </h1>
+        <p className="text-sm text-[#b3b3b3] mt-1">
+          Files upload directly to Cloudinary via signed authorization.
         </p>
       </div>
 
-      {/* Upload Options */}
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-        {/* Upload Single Song */}
-        <Card
-          className="bg-spotify-gray border-spotify-light-gray hover:border-spotify-green/50 transition-all duration-300 cursor-pointer group"
-          onClick={() => handleUploadType("song")}
-        >
-          <CardContent className="p-8 text-center">
-            <div className="w-16 h-16 bg-gradient-to-br from-spotify-green to-spotify-green-hover rounded-full flex items-center justify-center mx-auto mb-4 group-hover:scale-110 transition-transform duration-300">
-              <Music className="h-8 w-8 text-black" />
-            </div>
-            <h3 className="text-white text-xl font-bold mb-2 group-hover:text-gradient transition-all duration-300">
-              Upload Single Song
-            </h3>
-            <p className="text-spotify-text-gray mb-4">
-              Upload a single track with detailed metadata and cover art
-            </p>
-            <Button
-              variant="spotify"
-              className="group-hover:scale-105 transition-transform duration-300"
-            >
-              <Plus className="h-4 w-4 mr-2" />
-              Upload Song
-            </Button>
-          </CardContent>
-        </Card>
+      {error && (
+        <div className="p-3.5 rounded-md bg-[#f15e6c]/15 border border-[#f15e6c]/40 text-sm text-[#f15e6c]">
+          {error}
+        </div>
+      )}
 
-        {/* Create Album */}
-        <Card
-          className="bg-spotify-gray border-spotify-light-gray hover:border-spotify-green/50 transition-all duration-300 cursor-pointer group"
-          onClick={() => handleUploadType("album")}
-        >
-          <CardContent className="p-8 text-center">
-            <div className="w-16 h-16 bg-gradient-to-br from-spotify-green to-spotify-green-hover rounded-full flex items-center justify-center mx-auto mb-4 group-hover:scale-110 transition-transform duration-300">
-              <Album className="h-8 w-8 text-black" />
-            </div>
-            <h3 className="text-white text-xl font-bold mb-2 group-hover:text-gradient transition-all duration-300">
-              Create Album
-            </h3>
-            <p className="text-spotify-text-gray mb-4">
-              Create a new album and organize multiple tracks together
-            </p>
-            <Button
-              variant="spotify"
-              className="group-hover:scale-105 transition-transform duration-300"
-            >
-              <Plus className="h-4 w-4 mr-2" />
-              Create Album
-            </Button>
-          </CardContent>
-        </Card>
-      </div>
+      {successMsg && (
+        <div className="p-3.5 rounded-md bg-[#1ed760]/15 border border-[#1ed760]/40 text-sm text-[#1ed760] flex items-center gap-2">
+          <CheckCircle2 className="h-4 w-4 shrink-0" />
+          <span>{successMsg}</span>
+        </div>
+      )}
 
-      {/* Quick Stats */}
-      <Card className="bg-spotify-gray border-spotify-light-gray">
-        <CardHeader>
-          <CardTitle className="text-white">Quick Stats</CardTitle>
-          <CardDescription className="text-spotify-text-gray">
-            Your music performance overview
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
-            <div className="text-center p-4 bg-spotify-light-gray/50 rounded-lg">
-              <Music className="h-6 w-6 text-spotify-green mx-auto mb-2" />
-              <p className="text-2xl font-bold text-white">24</p>
-              <p className="text-sm text-spotify-text-gray">Total Songs</p>
+      <form
+        onSubmit={handleSubmit}
+        className="bg-[#181818] border border-white/[0.06] rounded-xl p-6 space-y-6"
+      >
+        {/* Top Row: Cover Art + Audio Dropzones */}
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
+          {/* Cover Art Picker */}
+          <label className="group cursor-pointer flex flex-col items-center justify-center aspect-square rounded-lg border-2 border-dashed border-white/15 hover:border-[#1ed760] bg-[#121212] overflow-hidden relative transition-colors">
+            <input
+              type="file"
+              accept="image/*"
+              onChange={handleCoverChange}
+              className="hidden"
+              disabled={submitting}
+            />
+            {coverPreview ? (
+              <img
+                src={coverPreview}
+                alt="Cover preview"
+                className="w-full h-full object-cover"
+              />
+            ) : (
+              <div className="text-center p-4">
+                <ImageIcon className="h-8 w-8 text-[#b3b3b3] group-hover:text-[#1ed760] mx-auto mb-2 transition-colors" />
+                <p className="text-xs font-bold text-white">Cover Artwork</p>
+                <p className="text-[11px] text-[#b3b3b3] mt-1">
+                  JPG, PNG, WebP (max 5MB)
+                </p>
+              </div>
+            )}
+            {submitting && coverFile && (
+              <div className="absolute inset-x-0 bottom-0 bg-black/75 p-2">
+                <div className="h-1.5 bg-white/20 rounded-full overflow-hidden">
+                  <div
+                    className="h-full bg-[#1ed760] transition-all"
+                    style={{ width: `${coverProgress}%` }}
+                  />
+                </div>
+              </div>
+            )}
+          </label>
+
+          {/* Audio File Picker + Metadata */}
+          <div className="md:col-span-2 space-y-4">
+            <label className="group cursor-pointer flex items-center gap-4 p-4 rounded-lg border-2 border-dashed border-white/15 hover:border-[#1ed760] bg-[#121212] transition-colors">
+              <input
+                type="file"
+                accept="audio/*"
+                onChange={handleAudioChange}
+                className="hidden"
+                disabled={submitting}
+              />
+              <div className="w-12 h-12 rounded-full bg-[#1ed760]/15 flex items-center justify-center shrink-0">
+                {audioFile ? (
+                  <FileAudio className="h-6 w-6 text-[#1ed760]" />
+                ) : (
+                  <Upload className="h-6 w-6 text-[#1ed760]" />
+                )}
+              </div>
+              <div className="min-w-0 flex-1">
+                <p className="text-sm font-bold text-white truncate">
+                  {audioFile ? audioFile.name : "Select Audio File *"}
+                </p>
+                <p className="text-xs text-[#b3b3b3] mt-0.5">
+                  {audioFile
+                    ? `${(audioFile.size / (1024 * 1024)).toFixed(2)} MB`
+                    : "MP3, WAV, OGG, FLAC (max 50MB)"}
+                </p>
+              </div>
+            </label>
+
+            {submitting && (
+              <div className="space-y-1.5">
+                <div className="flex justify-between text-xs text-[#b3b3b3]">
+                  <span>Uploading audio to Cloudinary...</span>
+                  <span className="text-[#1ed760] font-bold">
+                    {audioProgress}%
+                  </span>
+                </div>
+                <div className="h-2 bg-white/10 rounded-full overflow-hidden">
+                  <div
+                    className="h-full bg-[#1ed760] transition-all duration-150"
+                    style={{ width: `${audioProgress}%` }}
+                  />
+                </div>
+              </div>
+            )}
+
+            <div className="space-y-1.5">
+              <label className="text-xs font-bold uppercase tracking-wider text-[#b3b3b3] block">
+                Track Title *
+              </label>
+              <input
+                type="text"
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                placeholder="Enter track title"
+                disabled={submitting}
+                className="w-full form-input-enhanced"
+              />
             </div>
-            <div className="text-center p-4 bg-spotify-light-gray/50 rounded-lg">
-              <Album className="h-6 w-6 text-blue-400 mx-auto mb-2" />
-              <p className="text-2xl font-bold text-white">3</p>
-              <p className="text-sm text-spotify-text-gray">Total Albums</p>
-            </div>
-            <div className="text-center p-4 bg-spotify-light-gray/50 rounded-lg">
-              <Upload className="h-6 w-6 text-purple-400 mx-auto mb-2" />
-              <p className="text-2xl font-bold text-white">1.2M</p>
-              <p className="text-sm text-spotify-text-gray">Total Plays</p>
-            </div>
-            <div className="text-center p-4 bg-spotify-light-gray/50 rounded-lg">
-              <Music className="h-6 w-6 text-orange-400 mx-auto mb-2" />
-              <p className="text-2xl font-bold text-white">12.5K</p>
-              <p className="text-sm text-spotify-text-gray">Followers</p>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div className="space-y-1.5">
+                <label className="text-xs font-bold uppercase tracking-wider text-[#b3b3b3] block">
+                  Genre
+                </label>
+                <select
+                  value={genreId}
+                  onChange={(e) => setGenreId(e.target.value)}
+                  disabled={submitting}
+                  className="w-full enhanced-select h-12"
+                >
+                  <option value="" className="bg-[#282828]">
+                    Select genre (optional)
+                  </option>
+                  {genres.map((g) => (
+                    <option key={g.id} value={g.id} className="bg-[#282828]">
+                      {g.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="space-y-1.5">
+                <label className="text-xs font-bold uppercase tracking-wider text-[#b3b3b3] block">
+                  Release Date
+                </label>
+                <input
+                  type="date"
+                  value={releaseDate}
+                  onChange={(e) => setReleaseDate(e.target.value)}
+                  disabled={submitting}
+                  className="w-full form-input-enhanced"
+                />
+              </div>
             </div>
           </div>
-        </CardContent>
-      </Card>
+        </div>
 
-      {/* Form Dialogs */}
-      <SongForm
-        open={showSongForm}
-        onOpenChange={setShowSongForm}
-        onSubmit={handleSongSubmit}
-        loading={false}
-        artists={[{ id: "current-artist", name: "Current Artist" }]}
-        albums={[
-          { id: "1", name: "Summer Collection" },
-          { id: "2", name: "Night Songs" },
-          { id: "3", name: "Fresh Start" },
-          { id: "4", name: "Urban Stories" },
-        ]}
-      />
+        {/* Description & Lyrics */}
+        <div className="space-y-4">
+          <div className="space-y-1.5">
+            <label className="text-xs font-bold uppercase tracking-wider text-[#b3b3b3] block">
+              Description
+            </label>
+            <input
+              type="text"
+              value={description}
+              onChange={(e) => setDescription(e.target.value)}
+              placeholder="Short story or credits for this track..."
+              disabled={submitting}
+              className="w-full form-input-enhanced"
+            />
+          </div>
 
-      <AlbumForm
-        open={showAlbumForm}
-        onOpenChange={setShowAlbumForm}
-        onSubmit={handleAlbumSubmit}
-        loading={false}
-      />
+          <div className="space-y-1.5">
+            <label className="text-xs font-bold uppercase tracking-wider text-[#b3b3b3] block">
+              Lyrics
+            </label>
+            <textarea
+              rows={5}
+              value={lyrics}
+              onChange={(e) => setLyrics(e.target.value)}
+              placeholder="Paste song lyrics here..."
+              disabled={submitting}
+              className="w-full rounded-md bg-[#121212] border border-[#727272] focus:border-white p-3.5 text-sm text-white placeholder:text-[#a7a7a7] focus:outline-none"
+            />
+          </div>
+        </div>
+
+        <div className="flex items-center justify-end gap-3 pt-2">
+          <Button
+            type="button"
+            variant="spotifySecondary"
+            disabled={submitting}
+            onClick={() => router.push("/artist/songs")}
+          >
+            Cancel
+          </Button>
+          <Button type="submit" variant="spotify" disabled={submitting}>
+            {submitting ? (
+              <span className="flex items-center gap-2">
+                <Loader2 className="h-4 w-4 animate-spin" />
+                Uploading...
+              </span>
+            ) : (
+              <span className="flex items-center gap-2">
+                <Music className="h-4 w-4" />
+                Publish Track
+              </span>
+            )}
+          </Button>
+        </div>
+      </form>
     </div>
   );
 }
