@@ -26,6 +26,7 @@ interface AuthContextType {
     user: AuthUser;
     pendingApproval: boolean;
   }>;
+  updateUserLocal: (updated: AuthUser) => void;
   logout: () => void;
 }
 
@@ -128,6 +129,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     [persistAuth]
   );
 
+  const updateUserLocal = useCallback((updated: AuthUser) => {
+    setUser(updated);
+    if (typeof window !== "undefined") {
+      localStorage.setItem(STORAGE_KEYS.ACCOUNT, JSON.stringify(updated));
+    }
+  }, []);
+
   return (
     <AuthContext.Provider
       value={{
@@ -138,6 +146,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         login,
         adminLogin,
         register,
+        updateUserLocal,
         logout,
       }}
     >

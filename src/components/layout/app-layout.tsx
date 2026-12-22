@@ -72,49 +72,23 @@ function AppLayoutContent({
     }
   }, [isLoading, requiresAdmin, requiresArtist, isAuthorized, router]);
 
-  const activeSong =
-    musicPlayer.currentSong ||
-    drawerSong || {
-      id: "1",
-      title: "Summer Vibes",
-      artist: "John Doe",
-      album: "Summer Collection",
-      duration: 225,
-      coverUrl: "",
-      isLiked: true,
-      genre: "Pop",
-      playCount: 1250000,
-      lyrics:
-        "Summer vibes are calling me\nTo the beach where I want to be\nWaves are crashing on the shore\nThis is what I'm living for",
-    };
+  const activeSong = musicPlayer.currentSong || drawerSong || null;
 
-  // Load Timestamped Moments whenever active song changes & drawer is open
+  // Load real Timestamped Moments whenever active song changes & drawer is open
   useEffect(() => {
-    if (!isDrawerOpen || !activeSong?.id) return;
+    if (!isDrawerOpen || !activeSong?.id) {
+      setMoments([]);
+      return;
+    }
     AXIOS_API.INTERACTION.getMoments(activeSong.id)
       .then((res) => {
-        if (res.result?.status && res.data && res.data.length > 0) {
+        if (res.result?.status && res.data) {
           setMoments(res.data);
         } else {
-          setMoments([
-            {
-              id: "demo-1",
-              timestampSeconds: 18,
-              emoji: "✨",
-              content: "That intro chord progression hits so smoothly!",
-              userName: "Minh Anh",
-            },
-            {
-              id: "demo-2",
-              timestampSeconds: 54,
-              emoji: "🔥",
-              content: "Drop right here is pure chills",
-              userName: "HieuHV",
-            },
-          ]);
+          setMoments([]);
         }
       })
-      .catch(() => {});
+      .catch(() => setMoments([]));
   }, [isDrawerOpen, activeSong?.id]);
 
   if ((requiresAdmin || requiresArtist) && (isLoading || !isAuthorized)) {
@@ -129,7 +103,7 @@ function AppLayoutContent({
   const handleToggleNowPlaying = () => {
     if (isDrawerOpen) {
       closeDrawer();
-    } else {
+    } else if (activeSong) {
       openDrawer(activeSong);
     }
   };
@@ -399,7 +373,7 @@ function AppLayoutContent({
       </div>
 
       <MusicPlayer
-        currentSong={activeSong}
+        currentSong={activeSong || undefined}
         isPlaying={musicPlayer.isPlaying}
         volume={musicPlayer.volume}
         isMuted={musicPlayer.isMuted}
@@ -407,6 +381,7 @@ function AppLayoutContent({
         repeatMode={musicPlayer.repeatMode}
         isNowPlayingOpen={isDrawerOpen}
         onPlayPause={() => {
+          if (!activeSong) return;
           if (!musicPlayer.currentSong) {
             musicPlayer.setCurrentSong(activeSong);
           }

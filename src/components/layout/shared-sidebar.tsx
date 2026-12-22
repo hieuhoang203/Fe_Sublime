@@ -1,8 +1,11 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import { OptimizedLink } from "./optimized-link";
 import { usePathname } from "next/navigation";
 import { useSidebar } from "@/contexts/sidebar-context";
+import { useAuth } from "@/contexts/auth-context";
+import { AXIOS_API } from "@/api/api.service";
 import { cn } from "@/lib/utils";
 import {
   Tooltip,
@@ -80,49 +83,26 @@ const getNavItems = (userType: "admin" | "artist" | "user"): NavItem[] => {
   }
 };
 
-const libraryQuickItems = [
-  {
-    id: "liked",
-    name: "Liked Songs",
-    subtitle: "Playlist • 6 songs",
-    href: "/user/liked",
-    gradient: "from-[#450af5] via-[#6d5ce7] to-[#c4efd9]",
-    isHeart: true,
-  },
-  {
-    id: "1",
-    name: "My Favorites",
-    subtitle: "Playlist • You",
-    href: "/user/playlist/1",
-    gradient: "from-[#1db954] to-[#134e4a]",
-  },
-  {
-    id: "2",
-    name: "Workout Mix",
-    subtitle: "Playlist • You",
-    href: "/user/playlist/2",
-    gradient: "from-[#e13300] to-[#7c2d12]",
-  },
-  {
-    id: "3",
-    name: "Chill Vibes",
-    subtitle: "Playlist • You",
-    href: "/user/playlist/3",
-    gradient: "from-[#0d73ec] to-[#1e1b4b]",
-  },
-  {
-    id: "4",
-    name: "Party Hits",
-    subtitle: "Playlist • You",
-    href: "/user/playlist/4",
-    gradient: "from-[#c026d3] to-[#4c1d95]",
-  },
-];
-
 export function SharedSidebar({ userType }: SidebarProps) {
   const pathname = usePathname();
   const { isCollapsed, isInitialized, toggleSidebar } = useSidebar();
+  const { isAuthenticated } = useAuth();
+  const [likedCount, setLikedCount] = useState<number>(0);
   const navItems = getNavItems(userType);
+
+  useEffect(() => {
+    if (userType !== "user" || !isAuthenticated) {
+      setLikedCount(0);
+      return;
+    }
+    AXIOS_API.INTERACTION.getLikedSongs()
+      .then((res) => {
+        if (res.result?.status && res.data) {
+          setLikedCount(res.data.length);
+        }
+      })
+      .catch(() => {});
+  }, [userType, isAuthenticated]);
 
   if (!isInitialized) {
     return (
@@ -236,95 +216,57 @@ export function SharedSidebar({ userType }: SidebarProps) {
           })}
         </nav>
 
-        {/* User Library Playlist List (Authentic Spotify Left Panel) */}
+        {/* Real User Library Section (Zero Fake Playlists) */}
         {userType === "user" && (
-          <div className="flex-1 flex flex-col min-h-0 mt-2 border-t border-white/[0.06] pt-2">
+          <div className="flex-1 flex flex-col min-h-0 mt-2 border-t border-white/[0.06] pt-2 px-2 pb-3 space-y-2 overflow-y-auto">
+            {/* Real Liked Songs Tile */}
+            <OptimizedLink
+              href="/user/liked"
+              className={cn(
+                "flex items-center gap-3 p-2 rounded-md transition-colors duration-150",
+                isCollapsed && "justify-center p-1.5",
+                pathname === "/user/liked"
+                  ? "bg-[#232323]"
+                  : "hover:bg-[#1f1f1f]"
+              )}
+            >
+              <div className="w-12 h-12 rounded-[4px] bg-gradient-to-br from-[#450af5] via-[#6d5ce7] to-[#c4efd9] shrink-0 flex items-center justify-center shadow-sm">
+                <Heart className="h-5 w-5 text-white fill-white" />
+              </div>
+              {!isCollapsed && (
+                <div className="min-w-0 flex-1">
+                  <p
+                    className={cn(
+                      "text-sm font-medium truncate",
+                      pathname === "/user/liked" ? "text-[#1ed760]" : "text-white"
+                    )}
+                  >
+                    Liked Songs
+                  </p>
+                  <p className="text-xs text-[#b3b3b3] truncate">
+                    Playlist • {likedCount} {likedCount === 1 ? "song" : "songs"}
+                  </p>
+                </div>
+              )}
+            </OptimizedLink>
+
+            {/* Authentic Spotify Empty Prompt Card */}
             {!isCollapsed && (
-              <div className="px-3 pb-2 flex items-center gap-1.5 overflow-x-auto">
-                <span className="px-3 py-1 rounded-full bg-[#232323] text-xs font-medium text-white shrink-0">
-                  Playlists
-                </span>
+              <div className="mt-2 rounded-lg bg-[#1f1f1f] p-4 space-y-2.5">
+                <p className="text-sm font-bold text-white">
+                  Create your first playlist
+                </p>
+                <p className="text-xs text-[#b3b3b3] leading-relaxed">
+                  Organize your favorite tracks from Sublime into custom mixes.
+                </p>
                 <OptimizedLink
-                  href="/user/library"
-                  className="px-3 py-1 rounded-full bg-[#232323] hover:bg-[#2a2a2a] text-xs font-medium text-[#b3b3b3] hover:text-white shrink-0 transition-colors"
+                  href="/user/playlists"
+                  className="inline-block mt-1 px-4 py-1.5 rounded-full bg-white hover:scale-105 text-black text-xs font-bold transition-transform"
                 >
-                  Artists
-                </OptimizedLink>
-                <OptimizedLink
-                  href="/user/library"
-                  className="px-3 py-1 rounded-full bg-[#232323] hover:bg-[#2a2a2a] text-xs font-medium text-[#b3b3b3] hover:text-white shrink-0 transition-colors"
-                >
-                  Albums
+                  Create playlist
                 </OptimizedLink>
               </div>
             )}
-
-            <div className="flex-1 overflow-y-auto px-2 pb-3 space-y-0.5">
-              {libraryQuickItems.map((item) => {
-                const isActive = pathname === item.href;
-                const row = (
-                  <OptimizedLink
-                    href={item.href}
-                    className={cn(
-                      "flex items-center gap-3 p-2 rounded-md transition-colors duration-150",
-                      isCollapsed && "justify-center p-1.5",
-                      isActive
-                        ? "bg-[#232323]"
-                        : "hover:bg-[#1f1f1f]"
-                    )}
-                  >
-                    <div
-                      className={cn(
-                        "w-12 h-12 rounded-[4px] bg-gradient-to-br shrink-0 flex items-center justify-center shadow-sm",
-                        item.gradient
-                      )}
-                    >
-                      {item.isHeart ? (
-                        <Heart className="h-5 w-5 text-white fill-white" />
-                      ) : (
-                        <Music className="h-5 w-5 text-white/90" />
-                      )}
-                    </div>
-                    {!isCollapsed && (
-                      <div className="min-w-0 flex-1">
-                        <p
-                          className={cn(
-                            "text-sm font-medium truncate",
-                            isActive ? "text-[#1ed760]" : "text-white"
-                          )}
-                        >
-                          {item.name}
-                        </p>
-                        <p className="text-xs text-[#b3b3b3] truncate">
-                          {item.subtitle}
-                        </p>
-                      </div>
-                    )}
-                  </OptimizedLink>
-                );
-
-                return (
-                  <div key={item.id}>
-                    {isCollapsed ? (
-                      <Tooltip>
-                        <TooltipTrigger asChild>{row}</TooltipTrigger>
-                        <TooltipContent
-                          side="right"
-                          className="bg-[#282828] border-white/10 text-white"
-                        >
-                          <p className="font-semibold text-xs">{item.name}</p>
-                          <p className="text-[11px] text-[#b3b3b3]">
-                            {item.subtitle}
-                          </p>
-                        </TooltipContent>
-                      </Tooltip>
-                    ) : (
-                      row
-                    )}
-                  </div>
-                );
-              })}
-            </div>
           </div>
         )}
       </aside>

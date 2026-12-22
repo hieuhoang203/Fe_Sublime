@@ -1,38 +1,72 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import Link from "next/link";
+import { AXIOS_API, AuthUser, SongItem } from "@/api/api.service";
 import {
-  BarChart3,
   Users,
   Music,
-  Album,
-  TrendingUp,
-  Clock,
   Mic2,
   Tag,
+  Mail,
   ArrowUpRight,
+  Loader2,
+  Clock,
 } from "lucide-react";
 
 export default function AdminDashboard() {
+  const [users, setUsers] = useState<AuthUser[]>([]);
+  const [songs, setSongs] = useState<SongItem[]>([]);
+  const [genreCount, setGenreCount] = useState(0);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    Promise.all([
+      AXIOS_API.ADMIN_USER.getAll(),
+      AXIOS_API.SONG.getAllForAdmin(),
+      AXIOS_API.GENRE.getAll(),
+    ])
+      .then(([uRes, sRes, gRes]) => {
+        if (uRes.result?.status && uRes.data) setUsers(uRes.data);
+        if (sRes.result?.status && sRes.data) setSongs(sRes.data);
+        if (gRes.result?.status && gRes.data) setGenreCount(gRes.data.length);
+      })
+      .finally(() => setLoading(false));
+  }, []);
+
+  const artists = users.filter((u) => u.role === "ARTIST");
+  const pendingArtists = artists.filter((a) => a.status === 0).length;
+  const pendingSongs = songs.filter((s) => s.status === 0).length;
+
   const stats = [
-    { title: "Total Users", value: "12,543", change: "+12% this month", icon: Users },
-    { title: "Total Artists", value: "1,234", change: "+8% this month", icon: Mic2 },
-    { title: "Total Songs", value: "45,678", change: "+15% this month", icon: Music },
-    { title: "Total Albums", value: "3,456", change: "+5% this month", icon: Album },
+    {
+      title: "Total Users",
+      value: String(users.length),
+      sub: `${users.filter((u) => u.role === "USER").length} listeners`,
+      icon: Users,
+    },
+    {
+      title: "Total Artists",
+      value: String(artists.length),
+      sub: `${pendingArtists} pending approval`,
+      icon: Mic2,
+    },
+    {
+      title: "Total Songs",
+      value: String(songs.length),
+      sub: `${pendingSongs} pending moderation`,
+      icon: Music,
+    },
+    {
+      title: "Music Genres",
+      value: String(genreCount),
+      sub: "Active categories",
+      icon: Tag,
+    },
   ];
-
-  const recentActivities = [
-    { id: 1, action: "New artist registered", user: "John Doe", time: "2m ago", status: "Pending" },
-    { id: 2, action: "Song submitted for review", user: "Jane Smith", time: "5m ago", status: "Pending" },
-    { id: 3, action: "Album published", user: "Mike Johnson", time: "10m ago", status: "Approved" },
-    { id: 4, action: "Content report received", user: "Sarah Wilson", time: "15m ago", status: "Review" },
-  ];
-
-  const growthBars = [42, 58, 52, 71, 66, 84, 92];
 
   return (
     <div className="min-h-full bg-gradient-to-b from-[#1e2d4a]/50 via-[#121212] to-[#121212] bg-[length:100%_280px] bg-no-repeat px-6 py-6 space-y-8">
-      {/* Header */}
       <div>
         <span className="text-xs font-bold uppercase tracking-wider text-[#1ed760]">
           Admin Studio
@@ -42,77 +76,113 @@ export default function AdminDashboard() {
         </h1>
       </div>
 
-      {/* KPI Metrics */}
-      <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        {stats.map((stat) => (
-          <div
-            key={stat.title}
-            className="bg-[#181818] hover:bg-[#202020] border border-white/[0.06] rounded-lg p-5 transition-colors"
-          >
-            <div className="flex items-center justify-between text-[#b3b3b3] mb-3">
-              <span className="text-xs font-semibold uppercase tracking-wider">
-                {stat.title}
-              </span>
-              <stat.icon className="h-4 w-4 text-[#1ed760]" />
-            </div>
-            <div className="text-3xl font-extrabold text-white tracking-tight">
-              {stat.value}
-            </div>
-            <div className="mt-2 flex items-center gap-1.5 text-xs font-semibold text-[#1ed760]">
-              <TrendingUp className="h-3.5 w-3.5" />
-              <span>{stat.change}</span>
-            </div>
-          </div>
-        ))}
-      </section>
-
-      {/* Growth Visual + Recent Activity */}
-      <div className="grid grid-cols-1 lg:grid-cols-5 gap-6">
-        <section className="lg:col-span-3 bg-[#181818] border border-white/[0.06] rounded-lg p-5 flex flex-col justify-between">
-          <div className="flex items-center justify-between mb-6">
-            <div>
-              <h2 className="text-lg font-bold text-white">User Growth</h2>
-              <p className="text-xs text-[#b3b3b3]">Active signups over last 7 days</p>
-            </div>
-            <BarChart3 className="h-5 w-5 text-[#1ed760]" />
-          </div>
-
-          <div className="h-52 flex items-end gap-3 pt-4">
-            {growthBars.map((val, idx) => (
-              <div key={idx} className="flex-1 flex flex-col items-center gap-2 h-full justify-end">
-                <div
-                  className="w-full rounded-t-md bg-[#1ed760]/80 hover:bg-[#1ed760] transition-colors"
-                  style={{ height: `${val}%` }}
-                />
-                <span className="text-[11px] text-[#b3b3b3]">D{idx + 1}</span>
-              </div>
-            ))}
-          </div>
-        </section>
-
-        <section className="lg:col-span-2 bg-[#181818] border border-white/[0.06] rounded-lg p-5 space-y-4">
-          <h2 className="text-lg font-bold text-white">Recent Activity</h2>
-          <div className="space-y-2">
-            {recentActivities.map((item) => (
+      {loading ? (
+        <div className="flex items-center justify-center py-16 text-[#b3b3b3] gap-2">
+          <Loader2 className="h-5 w-5 animate-spin text-[#1ed760]" />
+          <span>Loading live platform statistics...</span>
+        </div>
+      ) : (
+        <>
+          {/* Live KPI Cards */}
+          <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            {stats.map((stat) => (
               <div
-                key={item.id}
-                className="flex items-center justify-between gap-3 p-3 rounded-md bg-white/[0.03] hover:bg-white/[0.07] transition-colors"
+                key={stat.title}
+                className="bg-[#181818] hover:bg-[#202020] border border-white/[0.06] rounded-lg p-5 transition-colors"
               >
-                <div className="min-w-0">
-                  <p className="text-sm font-medium text-white truncate">
-                    {item.action}
-                  </p>
-                  <p className="text-xs text-[#b3b3b3] truncate">{item.user}</p>
+                <div className="flex items-center justify-between text-[#b3b3b3] mb-3">
+                  <span className="text-xs font-semibold uppercase tracking-wider">
+                    {stat.title}
+                  </span>
+                  <stat.icon className="h-4 w-4 text-[#1ed760]" />
                 </div>
-                <div className="flex items-center gap-1.5 text-xs text-[#b3b3b3] shrink-0">
-                  <Clock className="h-3 w-3" />
-                  <span>{item.time}</span>
+                <div className="text-3xl font-extrabold text-white tracking-tight">
+                  {stat.value}
                 </div>
+                <p className="mt-2 text-xs font-medium text-[#b3b3b3]">
+                  {stat.sub}
+                </p>
               </div>
             ))}
+          </section>
+
+          {/* Latest Songs & Latest Users */}
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            <section className="bg-[#181818] border border-white/[0.06] rounded-lg p-5 space-y-4">
+              <div className="flex items-center justify-between">
+                <h2 className="text-lg font-bold text-white">Recent Uploads</h2>
+                <Link
+                  href="/admin/songs"
+                  className="text-xs font-bold text-[#b3b3b3] hover:text-white hover:underline"
+                >
+                  Moderate all
+                </Link>
+              </div>
+              {songs.length === 0 ? (
+                <p className="text-sm text-[#b3b3b3] py-6 text-center">
+                  No songs uploaded yet.
+                </p>
+              ) : (
+                <div className="space-y-2">
+                  {songs.slice(0, 5).map((song) => (
+                    <div
+                      key={song.id}
+                      className="flex items-center justify-between gap-3 p-3 rounded-md bg-white/[0.03]"
+                    >
+                      <div className="min-w-0">
+                        <p className="text-sm font-medium text-white truncate">
+                          {song.name}
+                        </p>
+                        <p className="text-xs text-[#b3b3b3] truncate">
+                          {song.artistName}
+                        </p>
+                      </div>
+                      <span className="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-white/10 text-white shrink-0">
+                        {song.status === 1
+                          ? "Approved"
+                          : song.status === 0
+                          ? "Pending"
+                          : "Rejected"}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </section>
+
+            <section className="bg-[#181818] border border-white/[0.06] rounded-lg p-5 space-y-4">
+              <div className="flex items-center justify-between">
+                <h2 className="text-lg font-bold text-white">Newest Accounts</h2>
+                <Link
+                  href="/admin/users"
+                  className="text-xs font-bold text-[#b3b3b3] hover:text-white hover:underline"
+                >
+                  Manage users
+                </Link>
+              </div>
+              <div className="space-y-2">
+                {users.slice(0, 5).map((u) => (
+                  <div
+                    key={u.id}
+                    className="flex items-center justify-between gap-3 p-3 rounded-md bg-white/[0.03]"
+                  >
+                    <div className="min-w-0">
+                      <p className="text-sm font-medium text-white truncate">
+                        {u.stageName || `${u.firstName} ${u.lastName}`}
+                      </p>
+                      <p className="text-xs text-[#b3b3b3] truncate">{u.email}</p>
+                    </div>
+                    <span className="text-[11px] font-bold text-[#1ed760] flex items-center gap-1 shrink-0">
+                      <Clock className="h-3 w-3" />
+                      {u.role}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            </section>
           </div>
-        </section>
-      </div>
+        </>
+      )}
 
       {/* Quick Admin Modules */}
       <section className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-3 pb-4">
@@ -120,8 +190,8 @@ export default function AdminDashboard() {
           { title: "Users", desc: "Accounts & status", href: "/admin/users", icon: Users },
           { title: "Artists", desc: "Approve creators", href: "/admin/artists", icon: Mic2 },
           { title: "Songs", desc: "Moderate tracks", href: "/admin/songs", icon: Music },
-          { title: "Albums", desc: "Manage releases", href: "/admin/albums", icon: Album },
           { title: "Genres", desc: "Music categories", href: "/admin/genres", icon: Tag },
+          { title: "Emails", desc: "Resend studio", href: "/admin/emails", icon: Mail },
         ].map((action) => (
           <Link
             key={action.title}
