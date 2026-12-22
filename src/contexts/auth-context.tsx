@@ -27,6 +27,7 @@ interface AuthContextType {
     pendingApproval: boolean;
   }>;
   updateUserLocal: (updated: AuthUser) => void;
+  completeOAuthLogin: (jwt: string) => Promise<AuthUser>;
   logout: () => void;
 }
 
@@ -136,6 +137,23 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
   }, []);
 
+  const completeOAuthLogin = useCallback(
+    async (jwt: string): Promise<AuthUser> => {
+      if (typeof window !== "undefined") {
+        localStorage.setItem(STORAGE_KEYS.TOKEN, jwt);
+      }
+      setToken(jwt);
+      const res = await AXIOS_API.AUTH.me();
+      if (!res.result?.status || !res.data) {
+        logout();
+        throw new Error("Could not verify OAuth session.");
+      }
+      persistAuth(jwt, res.data);
+      return res.data;
+    },
+    [logout, persistAuth]
+  );
+
   return (
     <AuthContext.Provider
       value={{
@@ -147,6 +165,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         adminLogin,
         register,
         updateUserLocal,
+        completeOAuthLogin,
         logout,
       }}
     >

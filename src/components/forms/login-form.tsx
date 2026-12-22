@@ -5,6 +5,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { Logo } from "@/components/ui/logo";
+import { API_CONFIG } from "@/constant";
 import { Eye, EyeOff, Loader2 } from "lucide-react";
 
 interface LoginFormData {
@@ -77,10 +78,13 @@ export function LoginForm({
         </h1>
       </div>
 
-      {/* Social Buttons - Authentic Spotify Pill Stack */}
+      {/* Social Buttons - Wired to Spring Security OAuth2 */}
       <div className="space-y-2.5 mb-7">
         <button
           type="button"
+          onClick={() => {
+            window.location.href = `${API_CONFIG.BASE_URL}/oauth2/authorization/google`;
+          }}
           className="w-full h-12 rounded-full border border-[#727272] hover:border-white bg-transparent text-white text-sm font-bold flex items-center justify-center gap-3 transition-colors"
         >
           <svg className="h-5 w-5" viewBox="0 0 24 24">
@@ -106,6 +110,9 @@ export function LoginForm({
 
         <button
           type="button"
+          onClick={() => {
+            window.location.href = `${API_CONFIG.BASE_URL}/oauth2/authorization/facebook`;
+          }}
           className="w-full h-12 rounded-full border border-[#727272] hover:border-white bg-transparent text-white text-sm font-bold flex items-center justify-center gap-3 transition-colors"
         >
           <svg className="h-5 w-5 text-[#1877F2]" fill="currentColor" viewBox="0 0 24 24">
