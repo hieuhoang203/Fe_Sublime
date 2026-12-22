@@ -176,11 +176,19 @@ export function Header({ userType }: HeaderProps) {
                 type="button"
                 onClick={() => setMenuOpen((prev) => !prev)}
                 title={displayName}
-                className="w-10 h-10 rounded-full bg-[#1f1f1f] p-1 hover:scale-105 transition-transform flex items-center justify-center"
+                className="w-10 h-10 rounded-full bg-[#1f1f1f] p-1 hover:scale-105 transition-transform flex items-center justify-center overflow-hidden"
               >
-                <div className="w-full h-full rounded-full bg-[#1ed760] text-black text-xs font-extrabold flex items-center justify-center">
-                  {initials}
-                </div>
+                {user?.avatar ? (
+                  <img
+                    src={user.avatar}
+                    alt={displayName}
+                    className="w-full h-full rounded-full object-cover"
+                  />
+                ) : (
+                  <div className="w-full h-full rounded-full bg-[#1ed760] text-black text-xs font-extrabold flex items-center justify-center">
+                    {initials}
+                  </div>
+                )}
               </button>
 
               {menuOpen && (

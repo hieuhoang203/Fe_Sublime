@@ -21,6 +21,7 @@ export interface AuthUser {
   firstName: string;
   lastName: string;
   stageName?: string | null;
+  avatar?: string | null;
   bio?: string | null;
   location?: string | null;
   email: string;
