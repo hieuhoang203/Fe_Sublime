@@ -39,4 +39,5 @@ export const PAGINATION = {
 export const STORAGE_KEYS = {
   ACCOUNT: "sublime_account",
   TOKEN: "sublime_token",
+  REFRESH_TOKEN: "sublime_refresh_token",
 };

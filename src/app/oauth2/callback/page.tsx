@@ -12,7 +12,9 @@ function OAuth2CallbackInner() {
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    const token = searchParams.get("token");
+    const accessToken =
+      searchParams.get("accessToken") || searchParams.get("token");
+    const refreshToken = searchParams.get("refreshToken");
     const errParam = searchParams.get("error");
 
     if (errParam) {
@@ -21,12 +23,12 @@ function OAuth2CallbackInner() {
       return;
     }
 
-    if (!token) {
+    if (!accessToken) {
       router.replace("/login");
       return;
     }
 
-    completeOAuthLogin(token)
+    completeOAuthLogin(accessToken, refreshToken)
       .then((user) => {
         if (user.role === "ARTIST") {
           router.replace("/artist");

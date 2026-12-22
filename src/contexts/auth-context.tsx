@@ -27,7 +27,10 @@ interface AuthContextType {
     pendingApproval: boolean;
   }>;
   updateUserLocal: (updated: AuthUser) => void;
-  completeOAuthLogin: (jwt: string) => Promise<AuthUser>;
+  completeOAuthLogin: (
+    accessToken: string,
+    refreshToken?: string | null
+  ) => Promise<AuthUser>;
   logout: () => void;
 }
 
@@ -38,20 +41,34 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [token, setToken] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(true);
 
-  const persistAuth = useCallback((jwt: string, authUser: AuthUser) => {
-    setToken(jwt);
-    setUser(authUser);
-    if (typeof window !== "undefined") {
-      localStorage.setItem(STORAGE_KEYS.TOKEN, jwt);
-      localStorage.setItem(STORAGE_KEYS.ACCOUNT, JSON.stringify(authUser));
-    }
-  }, []);
+  const persistAuth = useCallback(
+    (
+      accessToken: string,
+      authUser: AuthUser,
+      refreshToken?: string | null
+    ) => {
+      setToken(accessToken);
+      setUser(authUser);
+      if (typeof window !== "undefined") {
+        localStorage.setItem(STORAGE_KEYS.TOKEN, accessToken);
+        if (refreshToken) {
+          localStorage.setItem(STORAGE_KEYS.REFRESH_TOKEN, refreshToken);
+        }
+        localStorage.setItem(STORAGE_KEYS.ACCOUNT, JSON.stringify(authUser));
+      }
+    },
+    []
+  );
 
   const logout = useCallback(() => {
+    if (typeof window !== "undefined" && localStorage.getItem(STORAGE_KEYS.TOKEN)) {
+      AXIOS_API.AUTH.logout().catch(() => {});
+    }
     setToken(null);
     setUser(null);
     if (typeof window !== "undefined") {
       localStorage.removeItem(STORAGE_KEYS.TOKEN);
+      localStorage.removeItem(STORAGE_KEYS.REFRESH_TOKEN);
       localStorage.removeItem(STORAGE_KEYS.ACCOUNT);
     }
   }, []);
@@ -63,21 +80,23 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         return;
       }
       const savedToken = localStorage.getItem(STORAGE_KEYS.TOKEN);
+      const savedRefreshToken = localStorage.getItem(STORAGE_KEYS.REFRESH_TOKEN);
       const savedUser = localStorage.getItem(STORAGE_KEYS.ACCOUNT);
 
-      if (savedToken && savedUser) {
+      if ((savedToken || savedRefreshToken) && savedUser) {
         try {
-          setToken(savedToken);
+          if (savedToken) setToken(savedToken);
           setUser(JSON.parse(savedUser));
           const res = await AXIOS_API.AUTH.me();
           if (res.result?.status && res.data) {
+            const latestToken = localStorage.getItem(STORAGE_KEYS.TOKEN);
+            if (latestToken) setToken(latestToken);
             setUser(res.data);
             localStorage.setItem(STORAGE_KEYS.ACCOUNT, JSON.stringify(res.data));
           } else {
             logout();
           }
         } catch {
-          // Keep cached user only if backend is unreachable? Safer: clear on 401
           if (!localStorage.getItem(STORAGE_KEYS.TOKEN)) {
             setUser(null);
             setToken(null);
@@ -92,10 +111,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const login = useCallback(
     async (payload: LoginPayload): Promise<AuthUser> => {
       const res = await AXIOS_API.AUTH.login(payload);
-      if (!res.result?.status || !res.data?.token) {
+      const accessToken = res.data?.accessToken || res.data?.token;
+      if (!res.result?.status || !accessToken || !res.data?.user) {
         throw new Error(res.result?.responseMessage || "Invalid email or password.");
       }
-      persistAuth(res.data.token, res.data.user);
+      persistAuth(accessToken, res.data.user, res.data.refreshToken);
       return res.data.user;
     },
     [persistAuth]
@@ -104,10 +124,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const adminLogin = useCallback(
     async (payload: LoginPayload): Promise<AuthUser> => {
       const res = await AXIOS_API.AUTH.adminLogin(payload);
-      if (!res.result?.status || !res.data?.token) {
+      const accessToken = res.data?.accessToken || res.data?.token;
+      if (!res.result?.status || !accessToken || !res.data?.user) {
         throw new Error(res.result?.responseMessage || "Invalid email or password.");
       }
-      persistAuth(res.data.token, res.data.user);
+      persistAuth(accessToken, res.data.user, res.data.refreshToken);
       return res.data.user;
     },
     [persistAuth]
@@ -121,8 +142,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       if (!res.result?.status || !res.data?.user) {
         throw new Error(res.result?.responseMessage || "Registration failed.");
       }
-      if (res.data.token) {
-        persistAuth(res.data.token, res.data.user);
+      const accessToken = res.data.accessToken || res.data.token;
+      if (accessToken) {
+        persistAuth(accessToken, res.data.user, res.data.refreshToken);
         return { user: res.data.user, pendingApproval: false };
       }
       return { user: res.data.user, pendingApproval: true };
@@ -138,17 +160,23 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const completeOAuthLogin = useCallback(
-    async (jwt: string): Promise<AuthUser> => {
+    async (
+      accessToken: string,
+      refreshToken?: string | null
+    ): Promise<AuthUser> => {
       if (typeof window !== "undefined") {
-        localStorage.setItem(STORAGE_KEYS.TOKEN, jwt);
+        localStorage.setItem(STORAGE_KEYS.TOKEN, accessToken);
+        if (refreshToken) {
+          localStorage.setItem(STORAGE_KEYS.REFRESH_TOKEN, refreshToken);
+        }
       }
-      setToken(jwt);
+      setToken(accessToken);
       const res = await AXIOS_API.AUTH.me();
       if (!res.result?.status || !res.data) {
         logout();
         throw new Error("Could not verify OAuth session.");
       }
-      persistAuth(jwt, res.data);
+      persistAuth(accessToken, res.data, refreshToken);
       return res.data;
     },
     [logout, persistAuth]

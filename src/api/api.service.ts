@@ -92,6 +92,9 @@ export interface ApiResponse<T> {
 }
 
 export interface AuthPayload {
+  accessToken?: string | null;
+  refreshToken?: string | null;
+  expiresIn?: number;
   token: string | null;
   user: AuthUser;
 }
@@ -130,6 +133,19 @@ const AUTH = {
   },
   me: async () => {
     const res = await axiosHelper().get<ApiResponse<AuthUser>>("/api/auth/me");
+    return res.data;
+  },
+  refresh: async (refreshToken: string) => {
+    const res = await axiosHelper().post<ApiResponse<AuthPayload>>(
+      "/api/auth/refresh",
+      { refreshToken }
+    );
+    return res.data;
+  },
+  logout: async () => {
+    const res = await axiosHelper().post<ApiResponse<{ loggedOut: boolean }>>(
+      "/api/auth/logout"
+    );
     return res.data;
   },
   forgotPassword: async (email: string) => {
