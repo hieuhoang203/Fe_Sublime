@@ -3,6 +3,7 @@
 import { useState, useEffect, useCallback } from "react";
 import { AXIOS_API, AuthUser } from "@/api/api.service";
 import { Button } from "@/components/ui/button";
+import { AccountDetailDrawer } from "@/components/admin/account-detail-drawer";
 import {
   Search,
   Mic2,
@@ -10,6 +11,8 @@ import {
   X,
   Loader2,
   Music,
+  Users,
+  ArrowUpRight,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -19,6 +22,8 @@ export default function AdminArtists() {
   const [error, setError] = useState<string | null>(null);
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState<"ALL" | "PENDING" | "ACTIVE" | "INACTIVE">("ALL");
+  const [selectedArtist, setSelectedArtist] = useState<AuthUser | null>(null);
+  const [brokenAvatars, setBrokenAvatars] = useState<Record<string, boolean>>({});
 
   const fetchArtists = useCallback(async () => {
     setLoading(true);
@@ -46,6 +51,9 @@ export default function AdminArtists() {
     const res = await AXIOS_API.ADMIN_USER.updateStatus(artist.id, status);
     if (res.result?.status && res.data) {
       setArtists((prev) => prev.map((a) => (a.id === artist.id ? res.data! : a)));
+      if (selectedArtist?.id === artist.id) {
+        setSelectedArtist(res.data);
+      }
     } else {
       setError(res.result?.responseMessage || "Failed to update artist status.");
     }
@@ -72,9 +80,13 @@ export default function AdminArtists() {
           <h1 className="text-3xl font-black tracking-tight text-white mt-0.5">
             Artists & Approvals ({artists.length})
           </h1>
-          {pendingCount > 0 && (
+          {pendingCount > 0 ? (
             <p className="text-sm text-amber-400 mt-1 font-medium">
               {pendingCount} artist application(s) waiting for approval
+            </p>
+          ) : (
+            <p className="text-xs text-[#b3b3b3] mt-1">
+              Click any artist card to inspect tracks, albums, followers, and profile details.
             </p>
           )}
         </div>
@@ -133,78 +145,116 @@ export default function AdminArtists() {
         </div>
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-          {filtered.map((artist) => (
-            <div
-              key={artist.id}
-              className="bg-[#181818] border border-white/[0.06] rounded-lg p-5 flex flex-col justify-between gap-4"
-            >
-              <div className="flex items-start justify-between gap-3">
-                <div className="flex items-center gap-3.5 min-w-0">
-                  <div className="w-12 h-12 rounded-full bg-gradient-to-br from-[#1db954] to-[#064e3b] flex items-center justify-center shrink-0">
-                    <Mic2 className="h-5 w-5 text-white" />
-                  </div>
-                  <div className="min-w-0">
-                    <h3 className="text-base font-bold text-white truncate">
-                      {artist.stageName || `${artist.firstName} ${artist.lastName}`}
-                    </h3>
-                    <p className="text-xs text-[#b3b3b3] truncate">
-                      {artist.firstName} {artist.lastName} • {artist.email}
-                    </p>
-                  </div>
-                </div>
+          {filtered.map((artist) => {
+            const hasAvatar = Boolean(artist.avatar) && !brokenAvatars[artist.id];
+            const displayName =
+              artist.stageName || `${artist.firstName} ${artist.lastName}`;
+            return (
+              <div
+                key={artist.id}
+                onClick={() => setSelectedArtist(artist)}
+                className="bg-[#181818] border border-white/[0.06] hover:border-white/20 hover:bg-[#1e1e1e] rounded-xl p-5 flex flex-col justify-between gap-4 transition-all cursor-pointer group"
+              >
+                <div className="flex items-start justify-between gap-3">
+                  <div className="flex items-center gap-3.5 min-w-0">
+                    {hasAvatar ? (
+                      <img
+                        src={artist.avatar!}
+                        alt={displayName}
+                        onError={() =>
+                          setBrokenAvatars((prev) => ({
+                            ...prev,
+                            [artist.id]: true,
+                          }))
+                        }
+                        className="w-12 h-12 rounded-full object-cover ring-2 ring-[#1ed760]/30 shrink-0 shadow-md"
+                      />
+                    ) : (
+                      <div className="w-12 h-12 rounded-full bg-gradient-to-br from-[#1db954] to-[#064e3b] flex items-center justify-center shrink-0 ring-2 ring-white/10">
+                        <Mic2 className="h-5 w-5 text-white" />
+                      </div>
+                    )}
 
-                <span
-                  className={cn(
-                    "text-[11px] font-bold px-2.5 py-0.5 rounded-full shrink-0",
-                    artist.status === 1
-                      ? "bg-[#1ed760]/15 text-[#1ed760]"
+                    <div className="min-w-0">
+                      <h3 className="text-base font-bold text-white group-hover:text-[#1ed760] transition-colors truncate flex items-center gap-1">
+                        <span className="truncate">{displayName}</span>
+                        <ArrowUpRight className="h-3.5 w-3.5 opacity-0 group-hover:opacity-100 transition-opacity shrink-0" />
+                      </h3>
+                      <p className="text-xs text-[#b3b3b3] truncate">
+                        {artist.firstName} {artist.lastName} • {artist.email}
+                      </p>
+                    </div>
+                  </div>
+
+                  <span
+                    className={cn(
+                      "text-[11px] font-bold px-2.5 py-0.5 rounded-full shrink-0",
+                      artist.status === 1
+                        ? "bg-[#1ed760]/15 text-[#1ed760]"
+                        : artist.status === 0
+                        ? "bg-amber-500/15 text-amber-400"
+                        : "bg-[#f15e6c]/15 text-[#f15e6c]"
+                    )}
+                  >
+                    {artist.status === 1
+                      ? "Approved"
                       : artist.status === 0
-                      ? "bg-amber-500/15 text-amber-400"
-                      : "bg-[#f15e6c]/15 text-[#f15e6c]"
-                  )}
-                >
-                  {artist.status === 1
-                    ? "Approved"
-                    : artist.status === 0
-                    ? "Pending"
-                    : "Suspended"}
-                </span>
-              </div>
+                      ? "Pending"
+                      : "Suspended"}
+                  </span>
+                </div>
 
-              <div className="flex items-center justify-between pt-3 border-t border-white/[0.06]">
-                <span className="text-xs text-[#b3b3b3] flex items-center gap-1.5">
-                  <Music className="h-3.5 w-3.5 text-[#1ed760]" />
-                  {artist.totalSongs || 0} songs
-                </span>
+                <div className="flex items-center justify-between pt-3 border-t border-white/[0.06]">
+                  <div className="flex items-center gap-3.5 text-xs text-[#b3b3b3]">
+                    <span className="inline-flex items-center gap-1.5">
+                      <Music className="h-3.5 w-3.5 text-[#1ed760]" />
+                      {artist.totalSongs || 0} songs
+                    </span>
+                    <span className="inline-flex items-center gap-1.5">
+                      <Users className="h-3.5 w-3.5 text-sky-400" />
+                      {artist.followerCount || 0} followers
+                    </span>
+                  </div>
 
-                <div className="flex items-center gap-2">
-                  {artist.status !== 1 && (
-                    <Button
-                      size="sm"
-                      variant="spotify"
-                      onClick={() => handleUpdateStatus(artist, 1)}
-                    >
-                      <Check className="h-3.5 w-3.5 mr-1" />
-                      Approve
-                    </Button>
-                  )}
-                  {artist.status !== 2 && (
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      onClick={() => handleUpdateStatus(artist, 2)}
-                      className="text-[#f15e6c] border-[#f15e6c]/40 hover:border-[#f15e6c]"
-                    >
-                      <X className="h-3.5 w-3.5 mr-1" />
-                      Suspend
-                    </Button>
-                  )}
+                  <div
+                    className="flex items-center gap-2"
+                    onClick={(e) => e.stopPropagation()}
+                  >
+                    {artist.status !== 1 && (
+                      <Button
+                        size="sm"
+                        variant="spotify"
+                        onClick={() => handleUpdateStatus(artist, 1)}
+                      >
+                        <Check className="h-3.5 w-3.5 mr-1" />
+                        Approve
+                      </Button>
+                    )}
+                    {artist.status !== 2 && (
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={() => handleUpdateStatus(artist, 2)}
+                        className="text-[#f15e6c] border-[#f15e6c]/40 hover:border-[#f15e6c]"
+                      >
+                        <X className="h-3.5 w-3.5 mr-1" />
+                        Suspend
+                      </Button>
+                    )}
+                  </div>
                 </div>
               </div>
-            </div>
-          ))}
+            );
+          })}
         </div>
       )}
+
+      <AccountDetailDrawer
+        userId={selectedArtist?.id || null}
+        initialUser={selectedArtist}
+        onClose={() => setSelectedArtist(null)}
+        onStatusChange={handleUpdateStatus}
+      />
     </div>
   );
 }

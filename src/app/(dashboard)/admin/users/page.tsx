@@ -3,6 +3,7 @@
 import { useState, useEffect, useCallback } from "react";
 import { AXIOS_API, AuthUser } from "@/api/api.service";
 import { useConfirmDialog } from "@/components/ui/confirm-dialog";
+import { AccountDetailDrawer } from "@/components/admin/account-detail-drawer";
 import {
   Search,
   UserCheck,
@@ -10,8 +11,20 @@ import {
   Trash2,
   Loader2,
   Users,
+  Mic2,
+  Shield,
+  ChevronRight,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
+
+const getInitials = (u: AuthUser) => {
+  const base = `${u.firstName || ""} ${u.lastName || ""}`.trim();
+  if (!base) return u.email.slice(0, 2).toUpperCase();
+  const parts = base.split(/\s+/);
+  return parts.length === 1
+    ? parts[0].slice(0, 2).toUpperCase()
+    : (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
+};
 
 export default function AdminUsers() {
   const { confirm, ConfirmDialog } = useConfirmDialog();
@@ -20,6 +33,8 @@ export default function AdminUsers() {
   const [error, setError] = useState<string | null>(null);
   const [search, setSearch] = useState("");
   const [roleFilter, setRoleFilter] = useState<string>("ALL");
+  const [selectedUser, setSelectedUser] = useState<AuthUser | null>(null);
+  const [brokenAvatars, setBrokenAvatars] = useState<Record<string, boolean>>({});
 
   const fetchUsers = useCallback(async () => {
     setLoading(true);
@@ -47,6 +62,9 @@ export default function AdminUsers() {
     const res = await AXIOS_API.ADMIN_USER.updateStatus(user.id, newStatus);
     if (res.result?.status && res.data) {
       setUsers((prev) => prev.map((u) => (u.id === user.id ? res.data! : u)));
+      if (selectedUser?.id === user.id) {
+        setSelectedUser(res.data);
+      }
     } else {
       setError(res.result?.responseMessage || "Failed to update user status.");
     }
@@ -62,6 +80,9 @@ export default function AdminUsers() {
         const res = await AXIOS_API.ADMIN_USER.delete(user.id);
         if (res.result?.status) {
           setUsers((prev) => prev.filter((u) => u.id !== user.id));
+          if (selectedUser?.id === user.id) {
+            setSelectedUser(null);
+          }
         } else {
           setError(res.result?.responseMessage || "Failed to delete user.");
         }
@@ -98,6 +119,30 @@ export default function AdminUsers() {
     );
   };
 
+  const roleBadge = (role: AuthUser["role"]) => {
+    if (role === "ARTIST") {
+      return (
+        <span className="inline-flex items-center gap-1 text-[11px] font-bold px-2 py-0.5 rounded-full bg-[#1ed760]/12 text-[#1ed760]">
+          <Mic2 className="h-3 w-3" />
+          ARTIST
+        </span>
+      );
+    }
+    if (role === "ADMIN") {
+      return (
+        <span className="inline-flex items-center gap-1 text-[11px] font-bold px-2 py-0.5 rounded-full bg-violet-500/15 text-violet-300">
+          <Shield className="h-3 w-3" />
+          ADMIN
+        </span>
+      );
+    }
+    return (
+      <span className="inline-flex items-center gap-1 text-[11px] font-bold px-2 py-0.5 rounded-full bg-white/[0.08] text-white/85">
+        USER
+      </span>
+    );
+  };
+
   return (
     <div className="px-6 py-6 space-y-6">
       <div>
@@ -107,6 +152,9 @@ export default function AdminUsers() {
         <h1 className="text-3xl font-black tracking-tight text-white mt-0.5">
           Users ({users.length})
         </h1>
+        <p className="text-xs text-[#b3b3b3] mt-1">
+          Click any account row to inspect full profile details and activity.
+        </p>
       </div>
 
       {/* Filters */}
@@ -159,8 +207,8 @@ export default function AdminUsers() {
         </div>
       ) : (
         <div className="bg-[#181818] border border-white/[0.06] rounded-lg overflow-hidden">
-          <div className="grid grid-cols-[1.6fr_1.4fr_90px_100px_130px] gap-4 px-5 py-3 border-b border-white/10 text-xs font-bold uppercase tracking-wider text-[#b3b3b3]">
-            <span>User</span>
+          <div className="grid grid-cols-[1.8fr_1.4fr_100px_110px_135px] gap-4 px-5 py-3 border-b border-white/10 text-xs font-bold uppercase tracking-wider text-[#b3b3b3]">
+            <span>Account</span>
             <span>Email</span>
             <span>Role</span>
             <span>Status</span>
@@ -168,69 +216,116 @@ export default function AdminUsers() {
           </div>
 
           <div className="divide-y divide-white/[0.05]">
-            {filtered.map((user) => (
-              <div
-                key={user.id}
-                className="grid grid-cols-[1.6fr_1.4fr_90px_100px_130px] items-center gap-4 px-5 py-3.5 hover:bg-white/[0.04] transition-colors"
-              >
-                <div className="min-w-0">
-                  <p className="text-sm font-semibold text-white truncate">
-                    {user.firstName} {user.lastName}
-                  </p>
-                  {user.stageName && (
-                    <p className="text-xs text-[#1ed760] truncate">
-                      Stage: {user.stageName}
-                    </p>
-                  )}
+            {filtered.map((user) => {
+              const hasAvatar = Boolean(user.avatar) && !brokenAvatars[user.id];
+              return (
+                <div
+                  key={user.id}
+                  onClick={() => setSelectedUser(user)}
+                  className="grid grid-cols-[1.8fr_1.4fr_100px_110px_135px] items-center gap-4 px-5 py-3.5 hover:bg-white/[0.05] transition-colors cursor-pointer group"
+                >
+                  <div className="flex items-center gap-3 min-w-0">
+                    {hasAvatar ? (
+                      <img
+                        src={user.avatar!}
+                        alt={`${user.firstName} ${user.lastName}`}
+                        onError={() =>
+                          setBrokenAvatars((prev) => ({ ...prev, [user.id]: true }))
+                        }
+                        className="w-10 h-10 rounded-full object-cover ring-1 ring-white/15 shrink-0"
+                      />
+                    ) : (
+                      <div
+                        className={cn(
+                          "w-10 h-10 rounded-full flex items-center justify-center text-xs font-black text-white shrink-0 ring-1 ring-white/10",
+                          user.role === "ARTIST"
+                            ? "bg-gradient-to-br from-[#1db954] to-[#064e3b]"
+                            : user.role === "ADMIN"
+                            ? "bg-gradient-to-br from-violet-500 to-purple-900"
+                            : "bg-gradient-to-br from-sky-500 to-indigo-800"
+                        )}
+                      >
+                        {getInitials(user)}
+                      </div>
+                    )}
+
+                    <div className="min-w-0">
+                      <p className="text-sm font-semibold text-white group-hover:text-[#1ed760] transition-colors truncate">
+                        {user.firstName} {user.lastName}
+                      </p>
+                      <p className="text-xs text-[#b3b3b3] truncate">
+                        {user.role === "ARTIST"
+                          ? `${user.stageName ? `${user.stageName} • ` : ""}${user.totalSongs ?? 0} songs`
+                          : `${user.likedCount ?? 0} liked • ${user.playlistCount ?? 0} playlists`}
+                      </p>
+                    </div>
+                  </div>
+
+                  <span className="text-sm text-[#b3b3b3] truncate">
+                    {user.email}
+                  </span>
+
+                  <div>{roleBadge(user.role)}</div>
+
+                  <div>{statusBadge(user.status)}</div>
+
+                  <div
+                    className="flex items-center justify-end gap-1"
+                    onClick={(e) => e.stopPropagation()}
+                  >
+                    {user.status !== 1 && (
+                      <button
+                        type="button"
+                        onClick={() => handleStatusChange(user, 1)}
+                        title="Approve / Activate"
+                        className="p-1.5 rounded-md text-[#1ed760] hover:bg-[#1ed760]/15 transition-colors"
+                      >
+                        <UserCheck className="h-4 w-4" />
+                      </button>
+                    )}
+                    {user.status !== 2 && user.role !== "ADMIN" && (
+                      <button
+                        type="button"
+                        onClick={() => handleStatusChange(user, 2)}
+                        title="Suspend"
+                        className="p-1.5 rounded-md text-amber-400 hover:bg-amber-500/15 transition-colors"
+                      >
+                        <UserX className="h-4 w-4" />
+                      </button>
+                    )}
+                    {user.role !== "ADMIN" && (
+                      <button
+                        type="button"
+                        onClick={() => handleDelete(user)}
+                        title="Delete"
+                        className="p-1.5 rounded-md text-[#b3b3b3] hover:text-[#f15e6c] hover:bg-[#f15e6c]/15 transition-colors"
+                      >
+                        <Trash2 className="h-4 w-4" />
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => setSelectedUser(user)}
+                      title="View details"
+                      className="p-1.5 rounded-md text-[#727272] group-hover:text-white transition-colors"
+                    >
+                      <ChevronRight className="h-4 w-4" />
+                    </button>
+                  </div>
                 </div>
-
-                <span className="text-sm text-[#b3b3b3] truncate">
-                  {user.email}
-                </span>
-
-                <span className="text-xs font-bold text-white/90">
-                  {user.role}
-                </span>
-
-                <div>{statusBadge(user.status)}</div>
-
-                <div className="flex items-center justify-end gap-1.5">
-                  {user.status !== 1 && (
-                    <button
-                      type="button"
-                      onClick={() => handleStatusChange(user, 1)}
-                      title="Approve / Activate"
-                      className="p-1.5 rounded-md text-[#1ed760] hover:bg-[#1ed760]/15 transition-colors"
-                    >
-                      <UserCheck className="h-4 w-4" />
-                    </button>
-                  )}
-                  {user.status !== 2 && user.role !== "ADMIN" && (
-                    <button
-                      type="button"
-                      onClick={() => handleStatusChange(user, 2)}
-                      title="Suspend"
-                      className="p-1.5 rounded-md text-amber-400 hover:bg-amber-500/15 transition-colors"
-                    >
-                      <UserX className="h-4 w-4" />
-                    </button>
-                  )}
-                  {user.role !== "ADMIN" && (
-                    <button
-                      type="button"
-                      onClick={() => handleDelete(user)}
-                      title="Delete"
-                      className="p-1.5 rounded-md text-[#b3b3b3] hover:text-[#f15e6c] hover:bg-[#f15e6c]/15 transition-colors"
-                    >
-                      <Trash2 className="h-4 w-4" />
-                    </button>
-                  )}
-                </div>
-              </div>
-            ))}
+              );
+            })}
           </div>
         </div>
       )}
+
+      <AccountDetailDrawer
+        userId={selectedUser?.id || null}
+        initialUser={selectedUser}
+        onClose={() => setSelectedUser(null)}
+        onStatusChange={handleStatusChange}
+        onDelete={handleDelete}
+      />
 
       {ConfirmDialog}
     </div>

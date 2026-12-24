@@ -28,8 +28,74 @@ export interface AuthUser {
   role: "USER" | "ARTIST" | "ADMIN";
   status: number; // 0=PENDING, 1=ACTIVE, 2=INACTIVE
   totalSongs?: number;
+  followerCount?: number;
+  likedCount?: number;
+  playlistCount?: number;
+  followingCount?: number;
   createdDate?: string;
   updatedDate?: string;
+}
+
+export interface AdminUserDetail extends AuthUser {
+  stats?: {
+    totalSongs?: number;
+    approvedSongs?: number;
+    pendingSongs?: number;
+    rejectedSongs?: number;
+    totalAlbums?: number;
+    followerCount?: number;
+    likedSongsCount?: number;
+    playlistCount?: number;
+    followingCount?: number;
+    recentPlaysCount?: number;
+  };
+  songs?: Array<{
+    id: string;
+    name: string;
+    avatar?: string | null;
+    duration: number;
+    status: number;
+    releaseDate?: string | null;
+    createdDate?: string;
+  }>;
+  albums?: Array<{
+    id: string;
+    name: string;
+    avatar?: string | null;
+    totalTrack: number;
+    recordLabel?: string | null;
+    status: number;
+    createdDate?: string;
+  }>;
+  playlists?: Array<{
+    id: string;
+    name: string;
+    avatar?: string | null;
+    makePublic: boolean;
+    createdDate?: string;
+  }>;
+  likedSongs?: Array<{
+    id: string;
+    name: string;
+    avatar?: string | null;
+    duration: number;
+    likedAt?: string;
+  }>;
+  followingArtists?: Array<{
+    id: string;
+    stageName?: string | null;
+    firstName: string;
+    lastName: string;
+    avatar?: string | null;
+    email: string;
+  }>;
+  recentSongs?: Array<{
+    id: string;
+    name: string;
+    avatar?: string | null;
+    duration: number;
+    playedAt?: string;
+  }>;
 }
 
 export interface GenreItem {
@@ -220,6 +286,12 @@ const ADMIN_USER = {
     const qs = query.toString() ? `?${query.toString()}` : "";
     const res = await axiosHelper().get<ApiResponse<AuthUser[]>>(
       `/api/admin/users${qs}`
+    );
+    return res.data;
+  },
+  getDetail: async (id: string) => {
+    const res = await axiosHelper().get<ApiResponse<AdminUserDetail>>(
+      `/api/admin/users/${id}/detail`
     );
     return res.data;
   },
