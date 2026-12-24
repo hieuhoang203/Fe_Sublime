@@ -65,13 +65,36 @@ const requestNewAccessToken = async (): Promise<string | null> => {
   }
 };
 
-// Response interceptor with single-flight silent refresh on 401
+const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+const isTransientColdStartError = (error: any): boolean => {
+  const status = error?.response?.status;
+  // Network error (no response), request timeout, or Render wake-up gateway errors
+  if (!error?.response) return true;
+  if (error?.code === "ECONNABORTED" || error?.code === "ERR_NETWORK") return true;
+  return status === 502 || status === 503 || status === 504;
+};
+
+// Response interceptor with cold-start auto-retry + single-flight silent refresh on 401
 apiClient.interceptors.response.use(
   (response) => response,
   async (error) => {
     const originalRequest = error.config;
     const status = error.response?.status;
     const requestUrl: string = originalRequest?.url || "";
+
+    // 1. Auto-retry transient cold-start / network / 502-504 errors (Render wake-up)
+    if (originalRequest && isTransientColdStartError(error)) {
+      const retryCount = originalRequest._coldStartRetryCount || 0;
+      const maxRetries = API_CONFIG.RETRY_ATTEMPTS ?? 2;
+      if (retryCount < maxRetries) {
+        originalRequest._coldStartRetryCount = retryCount + 1;
+        await sleep((API_CONFIG.RETRY_DELAY_MS ?? 2500) * (retryCount + 1));
+        return apiClient(originalRequest);
+      }
+    }
+
+    // 2. Silent access-token refresh on 401
     const isAuthEndpoint =
       requestUrl.includes("/api/auth/refresh") ||
       requestUrl.includes("/api/auth/login") ||

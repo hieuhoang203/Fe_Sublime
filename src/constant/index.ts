@@ -3,8 +3,9 @@ export const API_CONFIG = {
   BASE_URL: (
     process.env.NEXT_PUBLIC_API_URL || "http://localhost:8903"
   ).replace(/\/+$/, ""),
-  TIMEOUT: 10000,
+  TIMEOUT: 60000,
   RETRY_ATTEMPTS: 2,
+  RETRY_DELAY_MS: 2500,
 };
 
 // User Roles
