@@ -48,6 +48,7 @@
   body {
     background-color: #000000;
     color: #ffffff;
+    overflow-x: hidden;
     font-feature-settings: "cv02", "cv03", "cv04", "cv11";
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;

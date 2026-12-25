@@ -129,7 +129,7 @@ export default function ArtistSongs() {
         </div>
       ) : (
         <div className="bg-[#181818] border border-white/[0.06] rounded-lg overflow-hidden">
-          <div className="grid grid-cols-[1.8fr_1fr_90px_100px_80px] gap-4 px-5 py-3 border-b border-white/10 text-xs font-bold uppercase tracking-wider text-[#b3b3b3]">
+          <div className="hidden md:grid md:grid-cols-[1.8fr_1fr_90px_100px_80px] gap-4 px-5 py-3 border-b border-white/10 text-xs font-bold uppercase tracking-wider text-[#b3b3b3]">
             <span>Track</span>
             <span>Genre</span>
             <span className="flex items-center gap-1">
@@ -143,7 +143,7 @@ export default function ArtistSongs() {
             {filtered.map((song) => (
               <div
                 key={song.id}
-                className="grid grid-cols-[1.8fr_1fr_90px_100px_80px] items-center gap-4 px-5 py-3 hover:bg-white/[0.04] transition-colors"
+                className="flex flex-col gap-2.5 md:grid md:grid-cols-[1.8fr_1fr_90px_100px_80px] md:items-center md:gap-4 px-4 sm:px-5 py-3 hover:bg-white/[0.04] transition-colors"
               >
                 <div className="flex items-center gap-3 min-w-0">
                   <button

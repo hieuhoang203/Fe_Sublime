@@ -165,19 +165,24 @@ function AppLayoutContent({
       .padStart(2, "0")}`;
 
   return (
-    <div className="h-screen w-screen bg-black text-white flex flex-col overflow-hidden">
+    <div className="h-[100dvh] w-full bg-black text-white flex flex-col overflow-hidden">
       <Header userType={userType} />
 
-      <div className="flex-1 flex gap-2 px-2 min-h-0 overflow-hidden">
+      <div className="flex-1 flex gap-1.5 sm:gap-2 px-1.5 sm:px-2 min-h-0 overflow-hidden relative">
         <SharedSidebar userType={userType} />
 
-        <main className="flex-1 bg-[#121212] rounded-lg overflow-y-auto min-w-0 relative">
+        <main className="flex-1 bg-[#121212] rounded-lg overflow-y-auto overflow-x-hidden min-w-0 relative">
           {children}
         </main>
 
-        {/* Docked Right Spotify "Now Playing + Timestamped Moments" */}
+        {/* Responsive Right Spotify "Now Playing + Timestamped Moments" (Slide-over on mobile/tablet, Docked on lg+) */}
         {isDrawerOpen && activeSong && (
-          <aside className="hidden lg:flex w-[320px] xl:w-[360px] bg-[#121212] rounded-lg flex-col shrink-0 overflow-hidden">
+          <>
+            <div
+              onClick={closeDrawer}
+              className="fixed inset-0 bg-black/70 backdrop-blur-[2px] z-40 lg:hidden"
+            />
+            <aside className="fixed inset-y-0 right-0 z-50 w-full max-w-[360px] lg:static lg:z-auto lg:w-[320px] xl:w-[360px] bg-[#121212] lg:rounded-lg border-l border-white/10 lg:border-0 flex flex-col shrink-0 overflow-hidden shadow-2xl lg:shadow-none">
             <div className="flex items-center justify-between px-4 py-3.5 shrink-0">
               <span className="text-sm font-bold text-white truncate">
                 {activeSong.album || "Now Playing"}
@@ -369,6 +374,7 @@ function AppLayoutContent({
               )}
             </div>
           </aside>
+          </>
         )}
       </div>
 

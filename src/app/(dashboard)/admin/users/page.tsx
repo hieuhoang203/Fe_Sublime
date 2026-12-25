@@ -144,12 +144,12 @@ export default function AdminUsers() {
   };
 
   return (
-    <div className="px-6 py-6 space-y-6">
+    <div className="px-4 sm:px-6 py-5 sm:py-6 space-y-5 sm:space-y-6">
       <div>
         <span className="text-xs font-bold uppercase tracking-wider text-[#1ed760]">
           Admin Studio
         </span>
-        <h1 className="text-3xl font-black tracking-tight text-white mt-0.5">
+        <h1 className="text-2xl sm:text-3xl font-black tracking-tight text-white mt-0.5">
           Users ({users.length})
         </h1>
         <p className="text-xs text-[#b3b3b3] mt-1">
@@ -159,7 +159,7 @@ export default function AdminUsers() {
 
       {/* Filters */}
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           {["ALL", "USER", "ARTIST", "ADMIN"].map((r) => (
             <button
               key={r}
@@ -177,7 +177,7 @@ export default function AdminUsers() {
           ))}
         </div>
 
-        <div className="relative flex items-center bg-[#242424] rounded-full h-10 px-4 w-72">
+        <div className="relative flex items-center bg-[#242424] rounded-full h-10 px-4 w-full sm:w-72">
           <Search className="h-4 w-4 text-[#b3b3b3] mr-2.5 shrink-0" />
           <input
             type="text"
@@ -207,7 +207,7 @@ export default function AdminUsers() {
         </div>
       ) : (
         <div className="bg-[#181818] border border-white/[0.06] rounded-lg overflow-hidden">
-          <div className="grid grid-cols-[1.8fr_1.4fr_100px_110px_135px] gap-4 px-5 py-3 border-b border-white/10 text-xs font-bold uppercase tracking-wider text-[#b3b3b3]">
+          <div className="hidden md:grid md:grid-cols-[1.8fr_1.4fr_100px_110px_135px] gap-4 px-5 py-3 border-b border-white/10 text-xs font-bold uppercase tracking-wider text-[#b3b3b3]">
             <span>Account</span>
             <span>Email</span>
             <span>Role</span>
@@ -222,7 +222,7 @@ export default function AdminUsers() {
                 <div
                   key={user.id}
                   onClick={() => setSelectedUser(user)}
-                  className="grid grid-cols-[1.8fr_1.4fr_100px_110px_135px] items-center gap-4 px-5 py-3.5 hover:bg-white/[0.05] transition-colors cursor-pointer group"
+                  className="flex flex-col gap-3 md:grid md:grid-cols-[1.8fr_1.4fr_100px_110px_135px] md:items-center md:gap-4 px-4 sm:px-5 py-3.5 hover:bg-white/[0.05] transition-colors cursor-pointer group"
                 >
                   <div className="flex items-center gap-3 min-w-0">
                     {hasAvatar ? (
@@ -249,7 +249,7 @@ export default function AdminUsers() {
                       </div>
                     )}
 
-                    <div className="min-w-0">
+                    <div className="min-w-0 flex-1">
                       <p className="text-sm font-semibold text-white group-hover:text-[#1ed760] transition-colors truncate">
                         {user.firstName} {user.lastName}
                       </p>
@@ -261,56 +261,59 @@ export default function AdminUsers() {
                     </div>
                   </div>
 
-                  <span className="text-sm text-[#b3b3b3] truncate">
+                  <span className="text-xs sm:text-sm text-[#b3b3b3] truncate">
                     {user.email}
                   </span>
 
-                  <div>{roleBadge(user.role)}</div>
+                  <div className="flex items-center justify-between md:contents">
+                    <div className="flex items-center gap-2 md:contents">
+                      <div>{roleBadge(user.role)}</div>
+                      <div>{statusBadge(user.status)}</div>
+                    </div>
 
-                  <div>{statusBadge(user.status)}</div>
-
-                  <div
-                    className="flex items-center justify-end gap-1"
-                    onClick={(e) => e.stopPropagation()}
-                  >
-                    {user.status !== 1 && (
-                      <button
-                        type="button"
-                        onClick={() => handleStatusChange(user, 1)}
-                        title="Approve / Activate"
-                        className="p-1.5 rounded-md text-[#1ed760] hover:bg-[#1ed760]/15 transition-colors"
-                      >
-                        <UserCheck className="h-4 w-4" />
-                      </button>
-                    )}
-                    {user.status !== 2 && user.role !== "ADMIN" && (
-                      <button
-                        type="button"
-                        onClick={() => handleStatusChange(user, 2)}
-                        title="Suspend"
-                        className="p-1.5 rounded-md text-amber-400 hover:bg-amber-500/15 transition-colors"
-                      >
-                        <UserX className="h-4 w-4" />
-                      </button>
-                    )}
-                    {user.role !== "ADMIN" && (
-                      <button
-                        type="button"
-                        onClick={() => handleDelete(user)}
-                        title="Delete"
-                        className="p-1.5 rounded-md text-[#b3b3b3] hover:text-[#f15e6c] hover:bg-[#f15e6c]/15 transition-colors"
-                      >
-                        <Trash2 className="h-4 w-4" />
-                      </button>
-                    )}
-                    <button
-                      type="button"
-                      onClick={() => setSelectedUser(user)}
-                      title="View details"
-                      className="p-1.5 rounded-md text-[#727272] group-hover:text-white transition-colors"
+                    <div
+                      className="flex items-center justify-end gap-1"
+                      onClick={(e) => e.stopPropagation()}
                     >
-                      <ChevronRight className="h-4 w-4" />
-                    </button>
+                      {user.status !== 1 && (
+                        <button
+                          type="button"
+                          onClick={() => handleStatusChange(user, 1)}
+                          title="Approve / Activate"
+                          className="p-1.5 rounded-md text-[#1ed760] hover:bg-[#1ed760]/15 transition-colors"
+                        >
+                          <UserCheck className="h-4 w-4" />
+                        </button>
+                      )}
+                      {user.status !== 2 && user.role !== "ADMIN" && (
+                        <button
+                          type="button"
+                          onClick={() => handleStatusChange(user, 2)}
+                          title="Suspend"
+                          className="p-1.5 rounded-md text-amber-400 hover:bg-amber-500/15 transition-colors"
+                        >
+                          <UserX className="h-4 w-4" />
+                        </button>
+                      )}
+                      {user.role !== "ADMIN" && (
+                        <button
+                          type="button"
+                          onClick={() => handleDelete(user)}
+                          title="Delete"
+                          className="p-1.5 rounded-md text-[#b3b3b3] hover:text-[#f15e6c] hover:bg-[#f15e6c]/15 transition-colors"
+                        >
+                          <Trash2 className="h-4 w-4" />
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => setSelectedUser(user)}
+                        title="View details"
+                        className="p-1.5 rounded-md text-[#727272] group-hover:text-white transition-colors"
+                      >
+                        <ChevronRight className="h-4 w-4" />
+                      </button>
+                    </div>
                   </div>
                 </div>
               );

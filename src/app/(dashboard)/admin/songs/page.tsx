@@ -89,19 +89,19 @@ export default function AdminSongs() {
     `${Math.floor((sec || 0) / 60)}:${((sec || 0) % 60).toString().padStart(2, "0")}`;
 
   return (
-    <div className="px-6 py-6 space-y-6">
+    <div className="px-4 sm:px-6 py-5 sm:py-6 space-y-5 sm:space-y-6">
       <div>
         <span className="text-xs font-bold uppercase tracking-wider text-[#1ed760]">
           Admin Studio
         </span>
-        <h1 className="text-3xl font-black tracking-tight text-white mt-0.5">
+        <h1 className="text-2xl sm:text-3xl font-black tracking-tight text-white mt-0.5">
           Song Moderation ({songs.length})
         </h1>
       </div>
 
       {/* Filters */}
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           {(["ALL", "PENDING", "APPROVED", "REJECTED"] as const).map((tab) => (
             <button
               key={tab}
@@ -119,7 +119,7 @@ export default function AdminSongs() {
           ))}
         </div>
 
-        <div className="relative flex items-center bg-[#242424] rounded-full h-10 px-4 w-72">
+        <div className="relative flex items-center bg-[#242424] rounded-full h-10 px-4 w-full sm:w-72">
           <Search className="h-4 w-4 text-[#b3b3b3] mr-2.5 shrink-0" />
           <input
             type="text"
@@ -149,7 +149,7 @@ export default function AdminSongs() {
         </div>
       ) : (
         <div className="bg-[#181818] border border-white/[0.06] rounded-lg overflow-hidden">
-          <div className="grid grid-cols-[1.8fr_1fr_90px_100px_140px] gap-4 px-5 py-3 border-b border-white/10 text-xs font-bold uppercase tracking-wider text-[#b3b3b3]">
+          <div className="hidden md:grid md:grid-cols-[1.8fr_1fr_90px_100px_140px] gap-4 px-5 py-3 border-b border-white/10 text-xs font-bold uppercase tracking-wider text-[#b3b3b3]">
             <span>Track</span>
             <span>Genre</span>
             <span className="flex items-center gap-1">
@@ -163,7 +163,7 @@ export default function AdminSongs() {
             {filtered.map((song) => (
               <div
                 key={song.id}
-                className="grid grid-cols-[1.8fr_1fr_90px_100px_140px] items-center gap-4 px-5 py-3 hover:bg-white/[0.04] transition-colors"
+                className="flex flex-col gap-2.5 md:grid md:grid-cols-[1.8fr_1fr_90px_100px_140px] md:items-center md:gap-4 px-4 sm:px-5 py-3 hover:bg-white/[0.04] transition-colors"
               >
                 <div className="flex items-center gap-3 min-w-0">
                   <button

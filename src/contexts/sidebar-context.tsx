@@ -13,6 +13,10 @@ interface SidebarContextType {
   toggleSidebar: () => void;
   setCollapsed: (collapsed: boolean) => void;
   isInitialized: boolean;
+  isMobileOpen: boolean;
+  openMobile: () => void;
+  closeMobile: () => void;
+  toggleMobile: () => void;
 }
 
 const SidebarContext = createContext<SidebarContextType | undefined>(undefined);
@@ -20,6 +24,7 @@ const SidebarContext = createContext<SidebarContextType | undefined>(undefined);
 export function SidebarProvider({ children }: { children: React.ReactNode }) {
   const [isCollapsed, setIsCollapsed] = useState(false);
   const [isInitialized, setIsInitialized] = useState(false);
+  const [isMobileOpen, setIsMobileOpen] = useState(false);
 
   // Load sidebar state from localStorage on mount
   useEffect(() => {
@@ -45,9 +50,22 @@ export function SidebarProvider({ children }: { children: React.ReactNode }) {
     setIsCollapsed(collapsed);
   }, []);
 
+  const openMobile = useCallback(() => setIsMobileOpen(true), []);
+  const closeMobile = useCallback(() => setIsMobileOpen(false), []);
+  const toggleMobile = useCallback(() => setIsMobileOpen((prev) => !prev), []);
+
   return (
     <SidebarContext.Provider
-      value={{ isCollapsed, toggleSidebar, setCollapsed, isInitialized }}
+      value={{
+        isCollapsed,
+        toggleSidebar,
+        setCollapsed,
+        isInitialized,
+        isMobileOpen,
+        openMobile,
+        closeMobile,
+        toggleMobile,
+      }}
     >
       {children}
     </SidebarContext.Provider>

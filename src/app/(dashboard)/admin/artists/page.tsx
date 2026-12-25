@@ -71,13 +71,13 @@ export default function AdminArtists() {
   const pendingCount = artists.filter((a) => a.status === 0).length;
 
   return (
-    <div className="px-6 py-6 space-y-6">
+    <div className="px-4 sm:px-6 py-5 sm:py-6 space-y-5 sm:space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <span className="text-xs font-bold uppercase tracking-wider text-[#1ed760]">
             Admin Studio
           </span>
-          <h1 className="text-3xl font-black tracking-tight text-white mt-0.5">
+          <h1 className="text-2xl sm:text-3xl font-black tracking-tight text-white mt-0.5">
             Artists & Approvals ({artists.length})
           </h1>
           {pendingCount > 0 ? (
@@ -94,7 +94,7 @@ export default function AdminArtists() {
 
       {/* Filters */}
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           {(["ALL", "PENDING", "ACTIVE", "INACTIVE"] as const).map((tab) => (
             <button
               key={tab}
@@ -112,7 +112,7 @@ export default function AdminArtists() {
           ))}
         </div>
 
-        <div className="relative flex items-center bg-[#242424] rounded-full h-10 px-4 w-72">
+        <div className="relative flex items-center bg-[#242424] rounded-full h-10 px-4 w-full sm:w-72">
           <Search className="h-4 w-4 text-[#b3b3b3] mr-2.5 shrink-0" />
           <input
             type="text"

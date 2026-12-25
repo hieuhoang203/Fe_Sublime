@@ -299,7 +299,7 @@ export default function UserDashboard() {
           </div>
         ) : (
           <div>
-            <div className="grid grid-cols-[32px_1fr_1fr_64px] items-center gap-4 px-4 py-2 border-b border-white/10 text-xs font-medium text-[#b3b3b3] uppercase tracking-wider">
+            <div className="grid grid-cols-[28px_1fr_56px] md:grid-cols-[32px_1fr_1fr_64px] items-center gap-3 md:gap-4 px-3 md:px-4 py-2 border-b border-white/10 text-xs font-medium text-[#b3b3b3] uppercase tracking-wider">
               <span className="text-center">#</span>
               <span>Title</span>
               <span className="hidden md:block">Album / Genre</span>
@@ -318,7 +318,7 @@ export default function UserDashboard() {
                       playSong(song, visibleTracks);
                       openDrawer(song);
                     }}
-                    className="group grid grid-cols-[32px_1fr_1fr_64px] items-center gap-4 px-4 py-2 rounded-md hover:bg-white/10 transition-colors cursor-pointer"
+                    className="group grid grid-cols-[28px_1fr_56px] md:grid-cols-[32px_1fr_1fr_64px] items-center gap-3 md:gap-4 px-3 md:px-4 py-2 rounded-md hover:bg-white/10 transition-colors cursor-pointer"
                   >
                     <div className="flex items-center justify-center w-8">
                       <span

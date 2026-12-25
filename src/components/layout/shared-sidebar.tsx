@@ -34,6 +34,7 @@ import {
   Radio,
   Sparkles,
   Mail,
+  X,
 } from "lucide-react";
 
 interface SidebarProps {
@@ -85,10 +86,26 @@ const getNavItems = (userType: "admin" | "artist" | "user"): NavItem[] => {
 
 export function SharedSidebar({ userType }: SidebarProps) {
   const pathname = usePathname();
-  const { isCollapsed, isInitialized, toggleSidebar } = useSidebar();
+  const { isCollapsed, isInitialized, toggleSidebar, isMobileOpen, closeMobile } =
+    useSidebar();
   const { isAuthenticated } = useAuth();
   const [likedCount, setLikedCount] = useState<number>(0);
   const navItems = getNavItems(userType);
+
+  // Auto-close mobile drawer on route navigation
+  useEffect(() => {
+    closeMobile();
+  }, [pathname, closeMobile]);
+
+  // Close mobile drawer on Escape
+  useEffect(() => {
+    if (!isMobileOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") closeMobile();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [isMobileOpen, closeMobile]);
 
   useEffect(() => {
     if (userType !== "user" || !isAuthenticated) {
@@ -106,19 +123,121 @@ export function SharedSidebar({ userType }: SidebarProps) {
 
   if (!isInitialized) {
     return (
-      <aside className="w-[280px] shrink-0 bg-[#121212] rounded-lg h-full" />
+      <aside className="hidden md:block w-[260px] lg:w-[280px] shrink-0 bg-[#121212] rounded-lg h-full" />
     );
   }
 
+  const renderNavAndLibrary = (compact: boolean, onItemClick?: () => void) => (
+    <>
+      {/* Navigation Links */}
+      <nav className="px-2 py-1 space-y-0.5">
+        {navItems.map((item) => {
+          const isActive = pathname === item.href;
+          const linkContent = (
+            <OptimizedLink
+              href={item.href}
+              onClick={onItemClick}
+              className={cn(
+                "flex items-center gap-3.5 rounded-md text-sm font-semibold transition-colors duration-150",
+                compact ? "justify-center w-12 h-12 mx-auto" : "px-3 py-2.5",
+                isActive
+                  ? "bg-[#232323] text-white"
+                  : "text-[#b3b3b3] hover:text-white hover:bg-[#1f1f1f]"
+              )}
+            >
+              <item.icon
+                className={cn(
+                  "h-5 w-5 shrink-0",
+                  isActive ? "text-white" : "text-[#b3b3b3]"
+                )}
+              />
+              {!compact && <span className="truncate">{item.name}</span>}
+            </OptimizedLink>
+          );
+
+          return (
+            <div key={item.name}>
+              {compact ? (
+                <Tooltip>
+                  <TooltipTrigger asChild>{linkContent}</TooltipTrigger>
+                  <TooltipContent
+                    side="right"
+                    className="bg-[#282828] border-white/10 text-white text-xs font-semibold"
+                  >
+                    {item.name}
+                  </TooltipContent>
+                </Tooltip>
+              ) : (
+                linkContent
+              )}
+            </div>
+          );
+        })}
+      </nav>
+
+      {/* Real User Library Section */}
+      {userType === "user" && (
+        <div className="flex-1 flex flex-col min-h-0 mt-2 border-t border-white/[0.06] pt-2 px-2 pb-3 space-y-2 overflow-y-auto">
+          <OptimizedLink
+            href="/user/liked"
+            onClick={onItemClick}
+            className={cn(
+              "flex items-center gap-3 p-2 rounded-md transition-colors duration-150",
+              compact && "justify-center p-1.5",
+              pathname === "/user/liked" ? "bg-[#232323]" : "hover:bg-[#1f1f1f]"
+            )}
+          >
+            <div className="w-12 h-12 rounded-[4px] bg-gradient-to-br from-[#450af5] via-[#6d5ce7] to-[#c4efd9] shrink-0 flex items-center justify-center shadow-sm">
+              <Heart className="h-5 w-5 text-white fill-white" />
+            </div>
+            {!compact && (
+              <div className="min-w-0 flex-1">
+                <p
+                  className={cn(
+                    "text-sm font-medium truncate",
+                    pathname === "/user/liked" ? "text-[#1ed760]" : "text-white"
+                  )}
+                >
+                  Liked Songs
+                </p>
+                <p className="text-xs text-[#b3b3b3] truncate">
+                  Playlist • {likedCount} {likedCount === 1 ? "song" : "songs"}
+                </p>
+              </div>
+            )}
+          </OptimizedLink>
+
+          {!compact && (
+            <div className="mt-2 rounded-lg bg-[#1f1f1f] p-4 space-y-2.5">
+              <p className="text-sm font-bold text-white">
+                Create your first playlist
+              </p>
+              <p className="text-xs text-[#b3b3b3] leading-relaxed">
+                Organize your favorite tracks from Sublime into custom mixes.
+              </p>
+              <OptimizedLink
+                href="/user/playlists"
+                onClick={onItemClick}
+                className="inline-block mt-1 px-4 py-1.5 rounded-full bg-white hover:scale-105 text-black text-xs font-bold transition-transform"
+              >
+                Create playlist
+              </OptimizedLink>
+            </div>
+          )}
+        </div>
+      )}
+    </>
+  );
+
   return (
     <TooltipProvider delayDuration={150}>
+      {/* Desktop / Tablet Persistent Sidebar */}
       <aside
         className={cn(
-          "bg-[#121212] rounded-lg h-full flex flex-col shrink-0 transition-all duration-200 overflow-hidden",
-          isCollapsed ? "w-[72px]" : "w-[280px]"
+          "hidden md:flex bg-[#121212] rounded-lg h-full flex-col shrink-0 transition-all duration-200 overflow-hidden",
+          isCollapsed ? "w-[72px]" : "w-[240px] lg:w-[280px]"
         )}
       >
-        {/* Library / Workspace Header */}
         <div
           className={cn(
             "flex items-center px-4 pt-3 pb-2",
@@ -169,107 +288,44 @@ export function SharedSidebar({ userType }: SidebarProps) {
           )}
         </div>
 
-        {/* Navigation Links */}
-        <nav className="px-2 py-1 space-y-0.5">
-          {navItems.map((item) => {
-            const isActive = pathname === item.href;
-            const linkContent = (
-              <OptimizedLink
-                href={item.href}
-                className={cn(
-                  "flex items-center gap-3.5 rounded-md text-sm font-semibold transition-colors duration-150",
-                  isCollapsed
-                    ? "justify-center w-12 h-12 mx-auto"
-                    : "px-3 py-2.5",
-                  isActive
-                    ? "bg-[#232323] text-white"
-                    : "text-[#b3b3b3] hover:text-white hover:bg-[#1f1f1f]"
-                )}
-              >
-                <item.icon
-                  className={cn(
-                    "h-5 w-5 shrink-0",
-                    isActive ? "text-white" : "text-[#b3b3b3]"
-                  )}
-                />
-                {!isCollapsed && <span className="truncate">{item.name}</span>}
-              </OptimizedLink>
-            );
-
-            return (
-              <div key={item.name}>
-                {isCollapsed ? (
-                  <Tooltip>
-                    <TooltipTrigger asChild>{linkContent}</TooltipTrigger>
-                    <TooltipContent
-                      side="right"
-                      className="bg-[#282828] border-white/10 text-white text-xs font-semibold"
-                    >
-                      {item.name}
-                    </TooltipContent>
-                  </Tooltip>
-                ) : (
-                  linkContent
-                )}
-              </div>
-            );
-          })}
-        </nav>
-
-        {/* Real User Library Section (Zero Fake Playlists) */}
-        {userType === "user" && (
-          <div className="flex-1 flex flex-col min-h-0 mt-2 border-t border-white/[0.06] pt-2 px-2 pb-3 space-y-2 overflow-y-auto">
-            {/* Real Liked Songs Tile */}
-            <OptimizedLink
-              href="/user/liked"
-              className={cn(
-                "flex items-center gap-3 p-2 rounded-md transition-colors duration-150",
-                isCollapsed && "justify-center p-1.5",
-                pathname === "/user/liked"
-                  ? "bg-[#232323]"
-                  : "hover:bg-[#1f1f1f]"
-              )}
-            >
-              <div className="w-12 h-12 rounded-[4px] bg-gradient-to-br from-[#450af5] via-[#6d5ce7] to-[#c4efd9] shrink-0 flex items-center justify-center shadow-sm">
-                <Heart className="h-5 w-5 text-white fill-white" />
-              </div>
-              {!isCollapsed && (
-                <div className="min-w-0 flex-1">
-                  <p
-                    className={cn(
-                      "text-sm font-medium truncate",
-                      pathname === "/user/liked" ? "text-[#1ed760]" : "text-white"
-                    )}
-                  >
-                    Liked Songs
-                  </p>
-                  <p className="text-xs text-[#b3b3b3] truncate">
-                    Playlist • {likedCount} {likedCount === 1 ? "song" : "songs"}
-                  </p>
-                </div>
-              )}
-            </OptimizedLink>
-
-            {/* Authentic Spotify Empty Prompt Card */}
-            {!isCollapsed && (
-              <div className="mt-2 rounded-lg bg-[#1f1f1f] p-4 space-y-2.5">
-                <p className="text-sm font-bold text-white">
-                  Create your first playlist
-                </p>
-                <p className="text-xs text-[#b3b3b3] leading-relaxed">
-                  Organize your favorite tracks from Sublime into custom mixes.
-                </p>
-                <OptimizedLink
-                  href="/user/playlists"
-                  className="inline-block mt-1 px-4 py-1.5 rounded-full bg-white hover:scale-105 text-black text-xs font-bold transition-transform"
-                >
-                  Create playlist
-                </OptimizedLink>
-              </div>
-            )}
-          </div>
-        )}
+        {renderNavAndLibrary(isCollapsed)}
       </aside>
+
+      {/* Mobile Slide-Over Sidebar Drawer */}
+      {isMobileOpen && (
+        <div className="fixed inset-0 z-50 md:hidden flex">
+          <div
+            onClick={closeMobile}
+            className="fixed inset-0 bg-black/75 backdrop-blur-[2px]"
+          />
+          <aside className="relative z-10 w-[280px] max-w-[85vw] bg-[#121212] border-r border-white/10 h-full flex flex-col shadow-2xl overflow-hidden animate-in slide-in-from-left duration-200">
+            <div className="flex items-center justify-between px-4 py-3.5 border-b border-white/[0.06]">
+              <div className="flex items-center gap-2.5 text-white">
+                <Library className="h-5 w-5 text-[#1ed760]" />
+                <span className="text-sm font-bold tracking-tight">
+                  {userType === "admin"
+                    ? "Admin Studio"
+                    : userType === "artist"
+                    ? "Artist Studio"
+                    : "Your Library"}
+                </span>
+              </div>
+              <button
+                type="button"
+                onClick={closeMobile}
+                aria-label="Close navigation menu"
+                className="w-8 h-8 rounded-full text-[#b3b3b3] hover:text-white hover:bg-[#1f1f1f] flex items-center justify-center"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <div className="flex-1 flex flex-col min-h-0 overflow-y-auto pt-2">
+              {renderNavAndLibrary(false, closeMobile)}
+            </div>
+          </aside>
+        </div>
+      )}
     </TooltipProvider>
   );
 }

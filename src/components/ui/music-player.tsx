@@ -146,13 +146,29 @@ export function MusicPlayer({
   const hasActiveTimer = pomodoroActive || sleepSecondsLeft !== null;
 
   return (
-    <footer className="h-[76px] shrink-0 bg-black px-4 flex items-center justify-between gap-4 relative z-40">
+    <footer className="h-[68px] md:h-[76px] shrink-0 bg-black px-2.5 sm:px-4 flex items-center justify-between gap-2 md:gap-4 relative z-40 border-t border-white/[0.06] md:border-t-0">
+      {/* Mobile Top Edge Progress Bar */}
+      <div
+        className="md:hidden absolute top-0 left-0 right-0 h-1 bg-[#2a2a2a] cursor-pointer"
+        onClick={(e) => {
+          if (!totalDuration) return;
+          const rect = e.currentTarget.getBoundingClientRect();
+          const pct = Math.min(Math.max((e.clientX - rect.left) / rect.width, 0), 1);
+          onSeek?.(pct * totalDuration);
+        }}
+      >
+        <div
+          className="h-full bg-[#1ed760] transition-[width] duration-150"
+          style={{ width: `${progressPercent}%` }}
+        />
+      </div>
+
       {/* Left: Square Album Cover + Track Info + Like */}
-      <div className="flex items-center gap-3.5 w-[30%] min-w-[180px]">
+      <div className="flex items-center gap-2.5 sm:gap-3.5 flex-1 md:flex-none md:w-[30%] min-w-0 md:min-w-[180px]">
         <button
           type="button"
           onClick={onNowPlayingToggle}
-          className="w-14 h-14 rounded-[4px] bg-gradient-to-br from-[#282828] to-[#121212] overflow-hidden shrink-0 flex items-center justify-center shadow-md hover:brightness-110 transition"
+          className="w-11 h-11 md:w-14 md:h-14 rounded-[4px] bg-gradient-to-br from-[#282828] to-[#121212] overflow-hidden shrink-0 flex items-center justify-center shadow-md hover:brightness-110 transition"
           title="Now Playing View"
         >
           {currentSong?.coverUrl ? (
@@ -163,20 +179,20 @@ export function MusicPlayer({
             />
           ) : (
             <div className="w-full h-full bg-gradient-to-br from-[#1db954]/80 to-[#0f3d21] flex items-center justify-center">
-              <Music className="h-6 w-6 text-white" />
+              <Music className="h-5 w-5 md:h-6 md:w-6 text-white" />
             </div>
           )}
         </button>
 
-        <div className="min-w-0">
+        <div className="min-w-0 flex-1">
           <button
             type="button"
             onClick={onNowPlayingToggle}
-            className="text-sm font-medium text-white hover:underline truncate block text-left max-w-[170px] lg:max-w-[210px]"
+            className="text-xs sm:text-sm font-medium text-white hover:underline truncate block text-left w-full"
           >
             {currentSong?.title || "No track selected"}
           </button>
-          <p className="text-xs text-[#b3b3b3] hover:text-white hover:underline truncate cursor-pointer">
+          <p className="text-[11px] sm:text-xs text-[#b3b3b3] hover:text-white hover:underline truncate cursor-pointer">
             {currentSong?.artist || "Unknown artist"}
           </p>
         </div>
@@ -186,7 +202,7 @@ export function MusicPlayer({
           onClick={onLikeToggle}
           aria-label="Save to Liked Songs"
           className={cn(
-            "ml-1 p-1.5 transition-transform hover:scale-110",
+            "p-1.5 transition-transform hover:scale-110 shrink-0",
             currentSong?.isLiked
               ? "text-[#1ed760]"
               : "text-[#b3b3b3] hover:text-white"
@@ -198,8 +214,42 @@ export function MusicPlayer({
         </button>
       </div>
 
-      {/* Center: Playback Controls + Seek Bar */}
-      <div className="flex flex-col items-center justify-center gap-1.5 w-[40%] max-w-[620px]">
+      {/* Mobile Compact Playback Controls */}
+      <div className="flex md:hidden items-center gap-1.5 shrink-0">
+        <button
+          type="button"
+          onClick={onSkipPrevious}
+          aria-label="Previous"
+          className="p-1.5 text-[#b3b3b3] hover:text-white transition-colors"
+        >
+          <SkipBack className="h-4 w-4 fill-current" />
+        </button>
+
+        <button
+          type="button"
+          onClick={onPlayPause}
+          aria-label={isPlaying ? "Pause" : "Play"}
+          className="w-9 h-9 rounded-full bg-white active:scale-95 text-black flex items-center justify-center transition-transform"
+        >
+          {isPlaying ? (
+            <Pause className="h-4 w-4 fill-current" />
+          ) : (
+            <Play className="h-4 w-4 fill-current ml-0.5" />
+          )}
+        </button>
+
+        <button
+          type="button"
+          onClick={onSkipNext}
+          aria-label="Next"
+          className="p-1.5 text-[#b3b3b3] hover:text-white transition-colors"
+        >
+          <SkipForward className="h-4 w-4 fill-current" />
+        </button>
+      </div>
+
+      {/* Center (md+): Playback Controls + Seek Bar */}
+      <div className="hidden md:flex flex-col items-center justify-center gap-1.5 w-[40%] max-w-[620px]">
         <div className="flex items-center gap-5">
           <button
             type="button"
@@ -310,7 +360,7 @@ export function MusicPlayer({
       </div>
 
       {/* Right: Audio FX Studio + Focus/Sleep Timer + Now Playing + Volume */}
-      <div className="flex items-center justify-end gap-2.5 w-[30%] min-w-[200px] relative">
+      <div className="flex items-center justify-end gap-1 sm:gap-2.5 md:w-[30%] md:min-w-[200px] shrink-0 relative">
         {/* Audio FX & Ambient Mixer Trigger */}
         <button
           type="button"
@@ -376,8 +426,8 @@ export function MusicPlayer({
           )}
         </button>
 
-        {/* Volume */}
-        <div className="flex items-center gap-2">
+        {/* Volume (hidden on mobile phones; visible on md+) */}
+        <div className="hidden md:flex items-center gap-2">
           <button
             type="button"
             onClick={onMuteToggle}
@@ -422,7 +472,7 @@ export function MusicPlayer({
 
         {/* Floating Popover: Audio FX & Ambient Mixer */}
         {openPopover === "fx" && (
-          <div className="absolute bottom-14 right-0 w-80 bg-[#1f1f1f] border border-white/10 rounded-xl p-4 shadow-2xl space-y-4 z-50">
+          <div className="fixed bottom-[76px] right-2.5 sm:absolute sm:bottom-14 sm:right-0 w-[calc(100vw-1.25rem)] max-w-80 bg-[#1f1f1f] border border-white/10 rounded-xl p-4 shadow-2xl space-y-4 z-50">
             <div className="flex items-center justify-between">
               <span className="text-sm font-bold text-white">
                 Audio FX Studio
@@ -493,7 +543,7 @@ export function MusicPlayer({
 
         {/* Floating Popover: Pomodoro & Sleep Fade-out */}
         {openPopover === "timer" && (
-          <div className="absolute bottom-14 right-0 w-72 bg-[#1f1f1f] border border-white/10 rounded-xl p-4 shadow-2xl space-y-4 z-50">
+          <div className="fixed bottom-[76px] right-2.5 sm:absolute sm:bottom-14 sm:right-0 w-[calc(100vw-1.25rem)] max-w-72 bg-[#1f1f1f] border border-white/10 rounded-xl p-4 shadow-2xl space-y-4 z-50">
             <div className="space-y-2">
               <div className="flex items-center justify-between">
                 <span className="text-sm font-bold text-white">

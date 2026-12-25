@@ -13,8 +13,10 @@ import {
   Mic2,
   ShieldCheck,
   Headphones,
+  Menu,
 } from "lucide-react";
 import { useAuth } from "@/contexts/auth-context";
+import { useSidebar } from "@/contexts/sidebar-context";
 import { useRouter, usePathname } from "next/navigation";
 import { Logo } from "@/components/ui/logo";
 import { Button } from "@/components/ui/button";
@@ -27,6 +29,7 @@ interface HeaderProps {
 
 export function Header({ userType }: HeaderProps) {
   const { user, isAuthenticated, logout } = useAuth();
+  const { toggleMobile } = useSidebar();
   const router = useRouter();
   const pathname = usePathname();
   const [query, setQuery] = useState("");
@@ -75,14 +78,31 @@ export function Header({ userType }: HeaderProps) {
     .toUpperCase();
 
   return (
-    <header className="h-16 shrink-0 bg-black px-3 flex items-center justify-between gap-4 relative z-30">
-      {/* Left: Brand + History Navigation */}
-      <div className="flex items-center gap-3 min-w-[180px]">
-        <Link href={userType === "admin" ? "/admin" : userType === "artist" ? "/artist" : "/"} className="pl-1.5 shrink-0">
-          <Logo size="md" showText={true} />
+    <header className="h-14 sm:h-16 shrink-0 bg-black px-2 sm:px-3 flex items-center justify-between gap-2 sm:gap-4 relative z-30">
+      {/* Left: Mobile Menu + Brand + History Navigation */}
+      <div className="flex items-center gap-1.5 sm:gap-3 shrink-0 lg:min-w-[180px]">
+        <button
+          type="button"
+          onClick={toggleMobile}
+          aria-label="Open navigation menu"
+          className="md:hidden w-9 h-9 rounded-full bg-[#121212] hover:bg-[#1f1f1f] text-[#b3b3b3] hover:text-white flex items-center justify-center transition-colors shrink-0"
+        >
+          <Menu className="h-5 w-5" />
+        </button>
+
+        <Link
+          href={userType === "admin" ? "/admin" : userType === "artist" ? "/artist" : "/"}
+          className="pl-0.5 sm:pl-1.5 shrink-0"
+        >
+          <span className="hidden sm:inline-flex">
+            <Logo size="md" showText={true} />
+          </span>
+          <span className="inline-flex sm:hidden">
+            <Logo size="sm" showText={false} />
+          </span>
         </Link>
 
-        <div className="hidden sm:flex items-center gap-1.5 ml-2">
+        <div className="hidden lg:flex items-center gap-1.5 ml-2">
           <button
             type="button"
             onClick={() => router.back()}
@@ -103,12 +123,12 @@ export function Header({ userType }: HeaderProps) {
       </div>
 
       {/* Center: Spotify Home Circle + Pill Search Bar */}
-      <div className="flex-1 max-w-[540px] flex items-center justify-center gap-2">
+      <div className="flex-1 min-w-0 max-w-[540px] flex items-center justify-center gap-2">
         <Link
           href={userType === "admin" ? "/admin" : userType === "artist" ? "/artist" : "/"}
           title="Home"
           className={cn(
-            "w-11 h-11 rounded-full shrink-0 flex items-center justify-center transition-all duration-150 hover:scale-105",
+            "hidden sm:flex w-10 h-10 sm:w-11 sm:h-11 rounded-full shrink-0 items-center justify-center transition-all duration-150 hover:scale-105",
             isHome
               ? "bg-[#1f1f1f] text-white"
               : "bg-[#1f1f1f] text-[#b3b3b3] hover:text-white hover:bg-[#2a2a2a]"
@@ -119,27 +139,27 @@ export function Header({ userType }: HeaderProps) {
 
         <form
           onSubmit={handleSearchSubmit}
-          className="flex-1 relative flex items-center bg-[#1f1f1f] hover:bg-[#2a2a2a] focus-within:bg-[#2a2a2a] focus-within:ring-2 focus-within:ring-white rounded-full h-11 px-3.5 transition-all duration-150"
+          className="flex-1 min-w-0 relative flex items-center bg-[#1f1f1f] hover:bg-[#2a2a2a] focus-within:bg-[#2a2a2a] focus-within:ring-2 focus-within:ring-white rounded-full h-9 sm:h-11 px-3 sm:px-3.5 transition-all duration-150"
         >
-          <Search className="h-5 w-5 text-[#b3b3b3] shrink-0 mr-3" />
+          <Search className="h-4 w-4 sm:h-5 sm:w-5 text-[#b3b3b3] shrink-0 mr-2 sm:mr-3" />
           <input
             type="text"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder={
               userType === "admin"
-                ? "Search users, songs, albums, genres..."
+                ? "Search admin..."
                 : userType === "artist"
-                ? "Search your tracks and albums..."
+                ? "Search tracks..."
                 : "What do you want to play?"
             }
-            className="w-full bg-transparent text-sm text-white placeholder:text-[#b3b3b3] focus:outline-none"
+            className="w-full min-w-0 bg-transparent text-xs sm:text-sm text-white placeholder:text-[#b3b3b3] focus:outline-none"
           />
           {userType === "user" && (
             <Link
               href="/user/search"
               title="Browse"
-              className="pl-3 ml-2 border-l border-white/15 text-[#b3b3b3] hover:text-white transition-colors"
+              className="hidden sm:inline-flex pl-3 ml-2 border-l border-white/15 text-[#b3b3b3] hover:text-white transition-colors"
             >
               <Disc3 className="h-5 w-5" />
             </Link>
@@ -148,25 +168,25 @@ export function Header({ userType }: HeaderProps) {
       </div>
 
       {/* Right: Authentic Spotify Auth Actions OR User Account Menu */}
-      <div className="flex items-center justify-end gap-2 min-w-[180px]">
+      <div className="flex items-center justify-end gap-1.5 sm:gap-2 shrink-0 lg:min-w-[180px]">
         {!isAuthenticated ? (
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-1 sm:gap-2">
             <Link
               href="/register"
-              className="text-sm font-bold text-[#b3b3b3] hover:text-white hover:scale-105 px-4 py-2 transition-all"
+              className="hidden xs:inline-block sm:inline-block text-xs sm:text-sm font-bold text-[#b3b3b3] hover:text-white hover:scale-105 px-2.5 sm:px-4 py-2 transition-all whitespace-nowrap"
             >
               Sign up
             </Link>
-            <Button variant="default" size="sm" asChild className="h-10 px-6">
+            <Button variant="default" size="sm" asChild className="h-9 sm:h-10 px-4 sm:px-6 text-xs sm:text-sm">
               <Link href="/login">Log in</Link>
             </Button>
           </div>
         ) : (
-          <div className="flex items-center gap-2" ref={menuRef}>
+          <div className="flex items-center gap-1 sm:gap-2" ref={menuRef}>
             <button
               type="button"
               aria-label="What's new"
-              className="w-9 h-9 rounded-full text-[#b3b3b3] hover:text-white hover:scale-105 flex items-center justify-center transition-all"
+              className="hidden sm:flex w-9 h-9 rounded-full text-[#b3b3b3] hover:text-white hover:scale-105 items-center justify-center transition-all"
             >
               <Bell className="h-4 w-4" />
             </button>

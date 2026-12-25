@@ -150,7 +150,7 @@ export default function LikedSongs() {
           </div>
         ) : (
           <>
-            <div className="grid grid-cols-[32px_1fr_1fr_72px] items-center gap-4 px-4 py-2 border-b border-white/10 text-xs font-medium text-[#b3b3b3] uppercase tracking-wider">
+            <div className="grid grid-cols-[28px_1fr_64px] md:grid-cols-[32px_1fr_1fr_72px] items-center gap-3 md:gap-4 px-3 md:px-4 py-2 border-b border-white/10 text-xs font-medium text-[#b3b3b3] uppercase tracking-wider">
               <span className="text-center">#</span>
               <span>Title</span>
               <span className="hidden md:block">Album</span>
@@ -169,7 +169,7 @@ export default function LikedSongs() {
                       playSong(song, filtered);
                       openDrawer(song);
                     }}
-                    className="group grid grid-cols-[32px_1fr_1fr_72px] items-center gap-4 px-4 py-2 rounded-md hover:bg-white/10 transition-colors cursor-pointer"
+                    className="group grid grid-cols-[28px_1fr_64px] md:grid-cols-[32px_1fr_1fr_72px] items-center gap-3 md:gap-4 px-3 md:px-4 py-2 rounded-md hover:bg-white/10 transition-colors cursor-pointer"
                   >
                     <div className="flex items-center justify-center">
                       <span
