@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useSongDrawer } from "@/contexts/song-drawer-context";
 import { useMusicPlayer, Song } from "@/contexts/music-player-context";
 import { AXIOS_API, GenreItem, SongItem } from "@/api/api.service";
+import { ArtistLinks } from "@/components/ui/artist-links";
 import {
   Play,
   Pause,
@@ -48,6 +49,7 @@ function mapApiSong(item: SongItem): Song {
     id: item.id,
     title: item.name,
     artist: item.artistName || "Unknown Artist",
+    artists: item.artists,
     album: item.albumName || "Single",
     duration: item.duration || 0,
     audioUrl: item.audio,
@@ -60,7 +62,8 @@ function mapApiSong(item: SongItem): Song {
 
 export default function UserDashboard() {
   const { openDrawer } = useSongDrawer();
-  const { currentSong, isPlaying, playSong } = useMusicPlayer();
+  const { currentSong, isPlaying, playSong, isSongLiked, toggleSongLike } =
+    useMusicPlayer();
   const [tracks, setTracks] = useState<Song[]>([]);
   const [genres, setGenres] = useState<GenreItem[]>([]);
   const [loading, setLoading] = useState(true);
@@ -361,9 +364,12 @@ export default function UserDashboard() {
                         >
                           {song.title}
                         </p>
-                        <p className="text-xs text-[#b3b3b3] group-hover:text-white truncate">
-                          {song.artist}
-                        </p>
+                        <div className="text-xs text-[#b3b3b3] truncate">
+                          <ArtistLinks
+                            artists={song.artists}
+                            fallbackName={song.artist}
+                          />
+                        </div>
                       </div>
                     </div>
 
@@ -374,6 +380,27 @@ export default function UserDashboard() {
                     </span>
 
                     <div className="flex items-center justify-end gap-3">
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          toggleSongLike(song.id);
+                        }}
+                        className={cn(
+                          "transition-colors",
+                          isSongLiked(song.id)
+                            ? "text-[#1ed760]"
+                            : "text-[#b3b3b3] hover:text-white opacity-0 group-hover:opacity-100"
+                        )}
+                        title={isSongLiked(song.id) ? "Unlike" : "Like"}
+                      >
+                        <Heart
+                          className={cn(
+                            "h-4 w-4",
+                            isSongLiked(song.id) && "fill-current"
+                          )}
+                        />
+                      </button>
                       <span className="text-xs text-[#b3b3b3] tabular-nums">
                         {formatDuration(song.duration)}
                       </span>

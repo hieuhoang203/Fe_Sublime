@@ -11,6 +11,7 @@ import {
 } from "@/api/api.service";
 import { useSongDrawer } from "@/contexts/song-drawer-context";
 import { useMusicPlayer, Song } from "@/contexts/music-player-context";
+import { ArtistLinks } from "@/components/ui/artist-links";
 import { Button } from "@/components/ui/button";
 import { useConfirmDialog } from "@/components/ui/confirm-dialog";
 import { PlaylistForm, PlaylistFormData } from "@/components/forms/playlist-form";
@@ -39,6 +40,7 @@ function mapPlaylistSong(item: PlaylistSongItem): Song {
     id: item.id,
     title: item.title || item.name,
     artist: item.artist || "Unknown Artist",
+    artists: item.artists,
     album: item.album || "Single",
     duration: item.duration || 0,
     audioUrl: item.audioUrl,
@@ -55,7 +57,8 @@ export default function PlaylistDetail() {
   const playlistId = params.id as string;
   const { confirm, ConfirmDialog } = useConfirmDialog();
   const { openDrawer } = useSongDrawer();
-  const { currentSong, isPlaying, playSong } = useMusicPlayer();
+  const { currentSong, isPlaying, playSong, isSongLiked, toggleSongLike } =
+    useMusicPlayer();
 
   const [playlist, setPlaylist] = useState<PlaylistItem | null>(null);
   const [loading, setLoading] = useState(true);
@@ -133,19 +136,17 @@ export default function PlaylistDetail() {
 
   const handleLikeSong = async (e: React.MouseEvent, songId: string) => {
     e.stopPropagation();
-    const res = await AXIOS_API.INTERACTION.toggleLike(songId).catch(() => null);
-    if (res?.result?.status && res.data) {
-      setPlaylist((prev) =>
-        prev
-          ? {
-              ...prev,
-              songs: (prev.songs || []).map((s) =>
-                s.id === songId ? { ...s, isLiked: res.data!.liked } : s
-              ),
-            }
-          : prev
-      );
-    }
+    const liked = await toggleSongLike(songId);
+    setPlaylist((prev) =>
+      prev
+        ? {
+            ...prev,
+            songs: (prev.songs || []).map((s) =>
+              s.id === songId ? { ...s, isLiked: liked } : s
+            ),
+          }
+        : prev
+    );
   };
 
   const handleUpdatePlaylist = async (data: PlaylistFormData) => {
@@ -492,9 +493,13 @@ export default function PlaylistDetail() {
                         >
                           {song.title}
                         </p>
-                        <p className="text-xs text-[#b3b3b3] truncate">
-                          {song.artist}
-                        </p>
+                        <div className="text-xs text-[#b3b3b3] truncate">
+                          <ArtistLinks
+                            artists={playable.artists}
+                            fallbackName={song.artist}
+                            fallbackId={song.artistId}
+                          />
+                        </div>
                       </div>
                     </div>
 
@@ -508,7 +513,7 @@ export default function PlaylistDetail() {
                         onClick={(e) => handleLikeSong(e, song.id)}
                         className={cn(
                           "transition-colors",
-                          song.isLiked
+                          isSongLiked(song.id)
                             ? "text-[#1ed760]"
                             : "text-[#b3b3b3] hover:text-white opacity-0 group-hover:opacity-100"
                         )}
@@ -517,7 +522,7 @@ export default function PlaylistDetail() {
                         <Heart
                           className={cn(
                             "h-4 w-4",
-                            song.isLiked && "fill-current"
+                            isSongLiked(song.id) && "fill-current"
                           )}
                         />
                       </button>

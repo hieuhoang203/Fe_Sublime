@@ -6,6 +6,7 @@ import { useAuth } from "@/contexts/auth-context";
 import { useSongDrawer } from "@/contexts/song-drawer-context";
 import { useMusicPlayer, Song } from "@/contexts/music-player-context";
 import { AXIOS_API, UserLibraryPayload } from "@/api/api.service";
+import { ArtistLinks } from "@/components/ui/artist-links";
 import { Button } from "@/components/ui/button";
 import {
   Play,
@@ -25,7 +26,7 @@ export default function UserLibrary() {
     "playlists" | "artists" | "albums" | "songs"
   >("playlists");
   const { openDrawer } = useSongDrawer();
-  const { playSong } = useMusicPlayer();
+  const { playSong, toggleSongLike } = useMusicPlayer();
 
   const [library, setLibrary] = useState<UserLibraryPayload>({
     playlists: [],
@@ -66,6 +67,7 @@ export default function UserLibrary() {
     id: s.id,
     title: s.name,
     artist: s.artistName || "Unknown Artist",
+    artists: s.artists,
     album: s.albumName || "Single",
     duration: s.duration || 0,
     audioUrl: s.audio,
@@ -81,7 +83,7 @@ export default function UserLibrary() {
       ...prev,
       songs: prev.songs.filter((s) => s.id !== songId),
     }));
-    await AXIOS_API.INTERACTION.toggleLike(songId).catch(() => {});
+    await toggleSongLike(songId);
   };
 
   if (!isAuthenticated) {
@@ -235,8 +237,9 @@ export default function UserLibrary() {
             ) : (
               <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-3">
                 {library.artists.map((a) => (
-                  <div
+                  <Link
                     key={a.id}
+                    href={`/user/artist/${a.id}`}
                     className="group spotify-media-card flex flex-col"
                   >
                     <div className="relative aspect-square w-full mb-3">
@@ -252,14 +255,14 @@ export default function UserLibrary() {
                         )}
                       </div>
                     </div>
-                    <h3 className="text-sm font-bold text-white truncate">
+                    <h3 className="text-sm font-bold text-white truncate group-hover:underline">
                       {a.name}
                     </h3>
                     <p className="text-xs text-[#b3b3b3] mt-0.5">
                       Artist • {a.followers}{" "}
                       {a.followers === 1 ? "follower" : "followers"}
                     </p>
-                  </div>
+                  </Link>
                 ))}
               </div>
             ))}
@@ -294,10 +297,14 @@ export default function UserLibrary() {
                     <h3 className="text-sm font-bold text-white truncate">
                       {alb.name}
                     </h3>
-                    <p className="text-xs text-[#b3b3b3] truncate mt-0.5">
+                    <div className="text-xs text-[#b3b3b3] truncate mt-0.5">
                       {alb.releaseDate ? `${alb.releaseDate.slice(0, 4)} • ` : ""}
-                      {alb.artist}
-                    </p>
+                      <ArtistLinks
+                        fallbackName={alb.artist}
+                        fallbackId={alb.artistId}
+                      />
+                      {` • ${alb.totalTracks} ${alb.totalTracks === 1 ? "track" : "tracks"}`}
+                    </div>
                   </div>
                 ))}
               </div>
@@ -342,9 +349,13 @@ export default function UserLibrary() {
                       <p className="text-sm font-medium text-white truncate">
                         {song.title}
                       </p>
-                      <p className="text-xs text-[#b3b3b3] truncate">
-                        {song.artist} • {song.album}
-                      </p>
+                      <div className="text-xs text-[#b3b3b3] truncate">
+                        <ArtistLinks
+                          artists={song.artists}
+                          fallbackName={song.artist}
+                        />
+                        {` • ${song.album}`}
+                      </div>
                     </div>
                     <button
                       type="button"

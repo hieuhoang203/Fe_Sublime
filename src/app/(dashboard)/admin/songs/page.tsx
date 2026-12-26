@@ -173,6 +173,7 @@ export default function AdminSongs() {
                         id: song.id,
                         title: song.name,
                         artist: song.artistName,
+                        artists: song.artists,
                         album: song.albumName || "Single",
                         duration: song.duration || 180,
                         audioUrl: song.audio,

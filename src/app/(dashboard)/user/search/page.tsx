@@ -1,9 +1,11 @@
 "use client";
 
 import { useState, useEffect } from "react";
+import Link from "next/link";
 import { useSongDrawer } from "@/contexts/song-drawer-context";
 import { useMusicPlayer, Song } from "@/contexts/music-player-context";
 import { AXIOS_API, GenreItem, SongItem } from "@/api/api.service";
+import { ArtistLinks } from "@/components/ui/artist-links";
 import { Search, Play, Music, Mic2, Disc3, X, Loader2 } from "lucide-react";
 
 function mapSong(item: SongItem): Song {
@@ -11,6 +13,7 @@ function mapSong(item: SongItem): Song {
     id: item.id,
     title: item.name,
     artist: item.artistName || "Unknown Artist",
+    artists: item.artists,
     album: item.albumName || "Single",
     duration: item.duration || 0,
     audioUrl: item.audio,
@@ -167,10 +170,13 @@ export default function UserSearch() {
                       <p className="text-sm font-medium text-white truncate">
                         {song.title}
                       </p>
-                      <p className="text-xs text-[#b3b3b3] truncate">
-                        {song.artist}
+                      <div className="text-xs text-[#b3b3b3] truncate">
+                        <ArtistLinks
+                          artists={song.artists}
+                          fallbackName={song.artist}
+                        />
                         {song.genre ? ` • ${song.genre}` : ""}
-                      </p>
+                      </div>
                     </div>
                     <span className="text-xs text-[#b3b3b3] tabular-nums">
                       {Math.floor((song.duration || 0) / 60)}:
@@ -187,8 +193,9 @@ export default function UserSearch() {
               <h2 className="text-xl font-bold text-white">Artists</h2>
               <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
                 {artists.map((artist) => (
-                  <div
+                  <Link
                     key={artist.id}
+                    href={`/user/artist/${artist.id}`}
                     className="group spotify-media-card flex flex-col"
                   >
                     <div className="relative aspect-square w-full mb-3">
@@ -207,13 +214,13 @@ export default function UserSearch() {
                         <Play className="h-5 w-5 fill-current ml-0.5" />
                       </span>
                     </div>
-                    <h3 className="text-sm font-bold text-white truncate">
+                    <h3 className="text-sm font-bold text-white truncate group-hover:underline">
                       {artist.name}
                     </h3>
                     <p className="text-xs text-[#b3b3b3]">
                       Artist • {artist.followers} followers
                     </p>
-                  </div>
+                  </Link>
                 ))}
               </div>
             </section>

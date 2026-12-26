@@ -7,6 +7,7 @@ import { useNotifications } from "@/contexts/notification-context";
 import { AXIOS_API } from "@/api/api.service";
 import { uploadToCloudinary } from "@/lib/cloudinary-upload";
 import { Button } from "@/components/ui/button";
+import { CustomSelect } from "@/components/ui/custom-select";
 import {
   User,
   Shield,
@@ -93,27 +94,10 @@ function SpotifySelect({
 }) {
   return (
     <div className="space-y-1.5">
-      <label className="text-xs font-bold uppercase tracking-wider text-[#b3b3b3] block">
+      <label className="text-[11px] font-bold uppercase tracking-wider text-[#b3b3b3] block">
         {label}
       </label>
-      <div className="relative">
-        <select
-          value={value}
-          onChange={(e) => onChange(e.target.value)}
-          className="w-full appearance-none rounded-md bg-[#242424] hover:bg-[#2a2a2a] border border-white/10 focus:border-white h-11 pl-3.5 pr-10 text-sm font-medium text-white transition-colors focus:outline-none cursor-pointer"
-        >
-          {options.map((opt) => (
-            <option
-              key={opt.value}
-              value={opt.value}
-              className="bg-[#242424] text-white"
-            >
-              {opt.label}
-            </option>
-          ))}
-        </select>
-        <ChevronDown className="pointer-events-none absolute right-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-[#b3b3b3]" />
-      </div>
+      <CustomSelect value={value} onChange={onChange} options={options} />
     </div>
   );
 }

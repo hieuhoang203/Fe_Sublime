@@ -3,7 +3,9 @@
 import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
+import { CustomSelect } from "@/components/ui/custom-select";
 import { AXIOS_API, AlbumItem, GenreItem } from "@/api/api.service";
+import { ArtistCollabPicker } from "@/components/ui/artist-collab-picker";
 import { uploadToCloudinary } from "@/lib/cloudinary-upload";
 import {
   Upload,
@@ -12,7 +14,11 @@ import {
   CheckCircle2,
   Loader2,
   FileAudio,
+  Calendar,
 } from "lucide-react";
+
+const INPUT_CLASS =
+  "h-11 w-full rounded-lg bg-[#121212] border border-white/10 hover:border-white/25 focus:border-[#1ed760] focus:ring-1 focus:ring-[#1ed760] px-3.5 text-sm text-white placeholder:text-[#7a7a7a] transition-colors focus:outline-none disabled:opacity-50";
 
 export default function ArtistUpload() {
   const router = useRouter();
@@ -21,6 +27,7 @@ export default function ArtistUpload() {
   const [name, setName] = useState("");
   const [genreId, setGenreId] = useState("");
   const [albumId, setAlbumId] = useState("");
+  const [collaboratorIds, setCollaboratorIds] = useState<string[]>([]);
   const [releaseDate, setReleaseDate] = useState(
     new Date().toISOString().split("T")[0]
   );
@@ -119,6 +126,7 @@ export default function ArtistUpload() {
         description: description.trim(),
         lyrics: lyrics.trim() || undefined,
         releaseDate,
+        collaboratorIds: collaboratorIds.length > 0 ? collaboratorIds : undefined,
       });
 
       if (!res.result?.status) {
@@ -254,8 +262,8 @@ export default function ArtistUpload() {
             )}
 
             <div className="space-y-1.5">
-              <label className="text-xs font-bold uppercase tracking-wider text-[#b3b3b3] block">
-                Track Title *
+              <label className="text-[11px] font-bold uppercase tracking-wider text-[#b3b3b3] block">
+                Track Title <span className="text-[#f15e6c]">*</span>
               </label>
               <input
                 type="text"
@@ -263,73 +271,74 @@ export default function ArtistUpload() {
                 onChange={(e) => setName(e.target.value)}
                 placeholder="Enter track title"
                 disabled={submitting}
-                className="w-full form-input-enhanced"
+                className={INPUT_CLASS}
               />
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
               <div className="space-y-1.5">
-                <label className="text-xs font-bold uppercase tracking-wider text-[#b3b3b3] block">
+                <label className="text-[11px] font-bold uppercase tracking-wider text-[#b3b3b3] block">
                   Genre
                 </label>
-                <select
+                <CustomSelect
                   value={genreId}
-                  onChange={(e) => setGenreId(e.target.value)}
+                  onChange={setGenreId}
                   disabled={submitting}
-                  className="w-full enhanced-select h-12"
-                >
-                  <option value="" className="bg-[#282828]">
-                    Select genre (optional)
-                  </option>
-                  {genres.map((g) => (
-                    <option key={g.id} value={g.id} className="bg-[#282828]">
-                      {g.name}
-                    </option>
-                  ))}
-                </select>
+                  placeholder="Select genre"
+                  options={[
+                    { value: "", label: "No genre" },
+                    ...genres.map((g) => ({ value: g.id, label: g.name })),
+                  ]}
+                />
               </div>
 
               <div className="space-y-1.5">
-                <label className="text-xs font-bold uppercase tracking-wider text-[#b3b3b3] block">
+                <label className="text-[11px] font-bold uppercase tracking-wider text-[#b3b3b3] block">
                   Album
                 </label>
-                <select
+                <CustomSelect
                   value={albumId}
-                  onChange={(e) => setAlbumId(e.target.value)}
+                  onChange={setAlbumId}
                   disabled={submitting}
-                  className="w-full enhanced-select h-12"
-                >
-                  <option value="" className="bg-[#282828]">
-                    Single (no album)
-                  </option>
-                  {albums.map((a) => (
-                    <option key={a.id} value={a.id} className="bg-[#282828]">
-                      {a.title}
-                    </option>
-                  ))}
-                </select>
+                  placeholder="Single (no album)"
+                  options={[
+                    { value: "", label: "Single (no album)" },
+                    ...albums.map((a) => ({ value: a.id, label: a.title })),
+                  ]}
+                />
               </div>
 
               <div className="space-y-1.5">
-                <label className="text-xs font-bold uppercase tracking-wider text-[#b3b3b3] block">
+                <label className="text-[11px] font-bold uppercase tracking-wider text-[#b3b3b3] block">
                   Release Date
                 </label>
-                <input
-                  type="date"
-                  value={releaseDate}
-                  onChange={(e) => setReleaseDate(e.target.value)}
-                  disabled={submitting}
-                  className="w-full form-input-enhanced"
-                />
+                <div className="relative">
+                  <Calendar className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-[#7a7a7a]" />
+                  <input
+                    type="date"
+                    value={releaseDate}
+                    onChange={(e) => setReleaseDate(e.target.value)}
+                    disabled={submitting}
+                    style={{ colorScheme: "dark" }}
+                    className={`${INPUT_CLASS} pl-10`}
+                  />
+                </div>
               </div>
             </div>
           </div>
         </div>
 
+        {/* Collaborating / Featured Artists */}
+        <ArtistCollabPicker
+          selectedIds={collaboratorIds}
+          onChange={setCollaboratorIds}
+          disabled={submitting}
+        />
+
         {/* Description & Lyrics */}
         <div className="space-y-4">
           <div className="space-y-1.5">
-            <label className="text-xs font-bold uppercase tracking-wider text-[#b3b3b3] block">
+            <label className="text-[11px] font-bold uppercase tracking-wider text-[#b3b3b3] block">
               Description
             </label>
             <input
@@ -338,12 +347,12 @@ export default function ArtistUpload() {
               onChange={(e) => setDescription(e.target.value)}
               placeholder="Short story or credits for this track..."
               disabled={submitting}
-              className="w-full form-input-enhanced"
+              className={INPUT_CLASS}
             />
           </div>
 
           <div className="space-y-1.5">
-            <label className="text-xs font-bold uppercase tracking-wider text-[#b3b3b3] block">
+            <label className="text-[11px] font-bold uppercase tracking-wider text-[#b3b3b3] block">
               Lyrics
             </label>
             <textarea
@@ -352,7 +361,7 @@ export default function ArtistUpload() {
               onChange={(e) => setLyrics(e.target.value)}
               placeholder="Paste song lyrics here..."
               disabled={submitting}
-              className="w-full rounded-md bg-[#121212] border border-[#727272] focus:border-white p-3.5 text-sm text-white placeholder:text-[#a7a7a7] focus:outline-none"
+              className="w-full rounded-lg bg-[#121212] border border-white/10 hover:border-white/25 focus:border-[#1ed760] focus:ring-1 focus:ring-[#1ed760] p-3.5 text-sm text-white placeholder:text-[#7a7a7a] focus:outline-none transition-colors"
             />
           </div>
         </div>

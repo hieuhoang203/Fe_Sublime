@@ -147,7 +147,7 @@
 }
 
 .form-input-enhanced {
-  @apply bg-[#121212] border border-[#727272] hover:border-white focus:border-white text-white placeholder:text-[#a7a7a7] rounded-[4px] h-12 px-3.5 text-sm transition-colors duration-150 focus:outline-none focus:ring-1 focus:ring-white;
+  @apply bg-[#121212] border border-white/10 hover:border-white/25 focus:border-[#1ed760] text-white placeholder:text-[#7a7a7a] rounded-lg h-11 px-3.5 text-sm transition-colors duration-150 focus:outline-none focus:ring-1 focus:ring-[#1ed760];
 }
 
 .enhanced-input,

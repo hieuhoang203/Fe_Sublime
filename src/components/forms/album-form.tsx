@@ -17,8 +17,6 @@ import {
   Check,
   Plus,
   Calendar,
-  Hash,
-  Clock,
   Tag,
   ShieldAlert,
   Loader2,
@@ -312,9 +310,6 @@ export function AlbumForm({
     if (genreOptions.length > 0 && !formData.genres.length) {
       nextErrors.genres = "Please select at least one genre";
     }
-    if (formData.totalTracks !== undefined && formData.totalTracks < 0) {
-      nextErrors.totalTracks = "Total tracks cannot be negative";
-    }
     setErrors(nextErrors);
     return Object.keys(nextErrors).length === 0;
   };
@@ -568,13 +563,22 @@ export function AlbumForm({
 
           <div className="border-t border-white/[0.06]" />
 
-          {/* SECTION 2: Genres, Language & Specs (Balanced 2x2 Grid) */}
+          {/* SECTION 2: Genres & Language (Balanced 2-Column Row — Track count & duration auto-computed from real songs) */}
           <div className="space-y-4">
-            <h3 className="text-xs font-extrabold uppercase tracking-widest text-white/90">
-              Classification & Track Specs
-            </h3>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h3 className="text-xs font-extrabold uppercase tracking-widest text-white/90">
+                Classification
+              </h3>
+              {isEditing && (
+                <span className="text-[11px] text-[#8a8a8a]">
+                  Auto-calculated: {formData.totalTracks ?? 0} linked{" "}
+                  {(formData.totalTracks ?? 0) === 1 ? "track" : "tracks"} •{" "}
+                  {formData.duration || "0:00"}
+                </span>
+              )}
+            </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 items-start">
               {/* Genres Multi-Select */}
               <div className="space-y-1.5" ref={genreDropdownRef}>
                 <label className={FIELD_LABEL_CLASS}>
@@ -726,52 +730,6 @@ export function AlbumForm({
                   placeholder="Select language"
                   disabled={loading}
                 />
-              </div>
-
-              {/* Total Tracks */}
-              <div className="space-y-1.5">
-                <label className={FIELD_LABEL_CLASS}>Total Tracks</label>
-                <div className="relative">
-                  <Hash className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-[#7a7a7a]" />
-                  <input
-                    type="number"
-                    min={0}
-                    placeholder="e.g. 10"
-                    value={
-                      formData.totalTracks !== undefined &&
-                      formData.totalTracks > 0
-                        ? String(formData.totalTracks)
-                        : ""
-                    }
-                    onChange={(e) =>
-                      updateField(
-                        "totalTracks",
-                        Math.max(0, parseInt(e.target.value, 10) || 0)
-                      )
-                    }
-                    disabled={loading}
-                    className={cn(INPUT_BASE_CLASS, "pl-10")}
-                  />
-                </div>
-                {errors.totalTracks && (
-                  <p className="text-xs text-[#f15e6c]">{errors.totalTracks}</p>
-                )}
-              </div>
-
-              {/* Duration */}
-              <div className="space-y-1.5">
-                <label className={FIELD_LABEL_CLASS}>Total Duration</label>
-                <div className="relative">
-                  <Clock className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-[#7a7a7a]" />
-                  <input
-                    type="text"
-                    placeholder="e.g. 42:30"
-                    value={formData.duration || ""}
-                    onChange={(e) => updateField("duration", e.target.value)}
-                    disabled={loading}
-                    className={cn(INPUT_BASE_CLASS, "pl-10")}
-                  />
-                </div>
               </div>
             </div>
           </div>

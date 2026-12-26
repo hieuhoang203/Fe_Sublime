@@ -34,6 +34,8 @@ import {
 interface NotificationContextType {
   notifications: NotificationItem[];
   unreadCount: number;
+  unreadByRoute: Record<string, number>;
+  unreadByType: Record<string, number>;
   loading: boolean;
   pushPermission: NotificationPermission | "unsupported";
   fcmToken: string | null;
@@ -41,8 +43,45 @@ interface NotificationContextType {
   refreshNotifications: () => Promise<void>;
   markAsRead: (id: string) => Promise<void>;
   markAllAsRead: () => Promise<void>;
+  markRouteAsRead: (route: string) => Promise<void>;
   deleteNotification: (id: string) => Promise<void>;
   enableBrowserPush: () => Promise<boolean>;
+}
+
+export function resolveNotificationRoute(n: {
+  type?: string;
+  link?: string;
+  sectionRoute?: string;
+}): string {
+  if (n.sectionRoute) return n.sectionRoute;
+  switch (n.type) {
+    case "ARTIST_REGISTERED":
+      return "/admin/artists";
+    case "SONG_SUBMITTED":
+      return "/admin/songs";
+    case "SONG_APPROVED":
+    case "SONG_REJECTED":
+    case "COLLAB_INVITED":
+    case "COLLAB_ACCEPTED":
+    case "COLLAB_DECLINED":
+    case "SONG_MOMENT":
+      return "/artist/songs";
+    case "ALBUM_STATUS_UPDATED":
+      return "/artist/albums";
+    case "SONG_LIKED":
+    case "ARTIST_FOLLOWED":
+      return "/artist/analytics";
+    case "ALBUM_PUBLISHED":
+      return "/user/library";
+    case "PLAYLIST_COLLAB_ADDED":
+    case "PLAYLIST_COLLAB_REMOVED":
+      return "/user/playlists";
+    case "ARTIST_APPROVED":
+      return "/artist";
+    default:
+      if (n.link?.startsWith("/user/playlist/")) return "/user/playlists";
+      return n.link || "/";
+  }
 }
 
 const NotificationContext = createContext<NotificationContextType | undefined>(
@@ -63,14 +102,17 @@ function ToastIcon({ type }: { type: string }) {
     case "SONG_APPROVED":
     case "ARTIST_APPROVED":
     case "ACCOUNT_ACTIVATED":
+    case "COLLAB_ACCEPTED":
       return <CheckCircle2 className="h-4 w-4 text-[#1ed760]" />;
     case "SONG_REJECTED":
     case "ACCOUNT_SUSPENDED":
+    case "COLLAB_DECLINED":
       return <XCircle className="h-4 w-4 text-[#f15e6c]" />;
     case "SONG_LIKED":
       return <Heart className="h-4 w-4 text-pink-400 fill-pink-400" />;
     case "ARTIST_FOLLOWED":
     case "ARTIST_REGISTERED":
+    case "COLLAB_INVITED":
       return <UserPlus className="h-4 w-4 text-sky-400" />;
     case "SONG_MOMENT":
     case "SONG_MOMENT_REPLY":
@@ -98,6 +140,8 @@ export function NotificationProvider({
 
   const [notifications, setNotifications] = useState<NotificationItem[]>([]);
   const [unreadCount, setUnreadCount] = useState(0);
+  const [unreadByRoute, setUnreadByRoute] = useState<Record<string, number>>({});
+  const [unreadByType, setUnreadByType] = useState<Record<string, number>>({});
   const [loading, setLoading] = useState(false);
   const [pushPermission, setPushPermission] = useState<
     NotificationPermission | "unsupported"
@@ -134,6 +178,16 @@ export function NotificationProvider({
     });
     if (!item.isRead) {
       setUnreadCount((c) => c + 1);
+      const routeKey = resolveNotificationRoute(item);
+      const typeKey = item.type || "GENERAL";
+      setUnreadByRoute((prev) => ({
+        ...prev,
+        [routeKey]: (prev[routeKey] || 0) + 1,
+      }));
+      setUnreadByType((prev) => ({
+        ...prev,
+        [typeKey]: (prev[typeKey] || 0) + 1,
+      }));
     }
 
     // Show live floating toast
@@ -157,6 +211,8 @@ export function NotificationProvider({
         items.forEach((n) => seenIdsRef.current.add(n.id));
         setNotifications(items);
         setUnreadCount(res.data.unreadCount ?? 0);
+        setUnreadByRoute(res.data.unreadByRoute || {});
+        setUnreadByType(res.data.unreadByType || {});
         setFcmReadyOnServer(Boolean(res.data.fcmReady));
       }
     } catch {
@@ -217,6 +273,8 @@ export function NotificationProvider({
       seenIdsRef.current.clear();
       setNotifications([]);
       setUnreadCount(0);
+      setUnreadByRoute({});
+      setUnreadByType({});
       setFcmToken(null);
       return;
     }
@@ -305,36 +363,103 @@ export function NotificationProvider({
     };
   }, [isAuthenticated, token, pushIncomingNotification]);
 
-  const markAsRead = useCallback(async (id: string) => {
-    setNotifications((prev) =>
-      prev.map((n) => (n.id === id ? { ...n, isRead: true } : n))
-    );
+  const decrementCountsForItem = useCallback((target: NotificationItem) => {
+    if (target.isRead) return;
+    const routeKey = resolveNotificationRoute(target);
+    const typeKey = target.type || "GENERAL";
     setUnreadCount((prev) => Math.max(0, prev - 1));
-    await AXIOS_API.NOTIFICATION.markAsRead(id).catch(() => {});
+    setUnreadByRoute((prev) => {
+      const nextVal = Math.max(0, (prev[routeKey] || 0) - 1);
+      if (nextVal === 0) {
+        const copy = { ...prev };
+        delete copy[routeKey];
+        return copy;
+      }
+      return { ...prev, [routeKey]: nextVal };
+    });
+    setUnreadByType((prev) => {
+      const nextVal = Math.max(0, (prev[typeKey] || 0) - 1);
+      if (nextVal === 0) {
+        const copy = { ...prev };
+        delete copy[typeKey];
+        return copy;
+      }
+      return { ...prev, [typeKey]: nextVal };
+    });
   }, []);
+
+  const markAsRead = useCallback(
+    async (id: string) => {
+      setNotifications((prev) => {
+        const target = prev.find((n) => n.id === id);
+        if (target && !target.isRead) {
+          decrementCountsForItem(target);
+        }
+        return prev.map((n) => (n.id === id ? { ...n, isRead: true } : n));
+      });
+      await AXIOS_API.NOTIFICATION.markAsRead(id).catch(() => {});
+    },
+    [decrementCountsForItem]
+  );
 
   const markAllAsRead = useCallback(async () => {
     setNotifications((prev) => prev.map((n) => ({ ...n, isRead: true })));
     setUnreadCount(0);
+    setUnreadByRoute({});
+    setUnreadByType({});
     await AXIOS_API.NOTIFICATION.markAllAsRead().catch(() => {});
   }, []);
 
-  const deleteNotification = useCallback(async (id: string) => {
+  const markRouteAsRead = useCallback(async (route: string) => {
+    if (!route) return;
     setNotifications((prev) => {
-      const target = prev.find((n) => n.id === id);
-      if (target && !target.isRead) {
-        setUnreadCount((c) => Math.max(0, c - 1));
+      const next = prev.map((n) =>
+        !n.isRead && resolveNotificationRoute(n) === route
+          ? { ...n, isRead: true }
+          : n
+      );
+      // Recompute exact counts from unread state
+      const byRoute: Record<string, number> = {};
+      const byType: Record<string, number> = {};
+      let total = 0;
+      for (const n of next) {
+        if (!n.isRead) {
+          total++;
+          const r = resolveNotificationRoute(n);
+          byRoute[r] = (byRoute[r] || 0) + 1;
+          const t = n.type || "GENERAL";
+          byType[t] = (byType[t] || 0) + 1;
+        }
       }
-      return prev.filter((n) => n.id !== id);
+      setUnreadCount(total);
+      setUnreadByRoute(byRoute);
+      setUnreadByType(byType);
+      return next;
     });
-    await AXIOS_API.NOTIFICATION.delete(id).catch(() => {});
+    await AXIOS_API.NOTIFICATION.markRouteAsRead(route).catch(() => {});
   }, []);
+
+  const deleteNotification = useCallback(
+    async (id: string) => {
+      setNotifications((prev) => {
+        const target = prev.find((n) => n.id === id);
+        if (target && !target.isRead) {
+          decrementCountsForItem(target);
+        }
+        return prev.filter((n) => n.id !== id);
+      });
+      await AXIOS_API.NOTIFICATION.delete(id).catch(() => {});
+    },
+    [decrementCountsForItem]
+  );
 
   return (
     <NotificationContext.Provider
       value={{
         notifications,
         unreadCount,
+        unreadByRoute,
+        unreadByType,
         loading,
         pushPermission,
         fcmToken,
@@ -342,6 +467,7 @@ export function NotificationProvider({
         refreshNotifications,
         markAsRead,
         markAllAsRead,
+        markRouteAsRead,
         deleteNotification,
         enableBrowserPush,
       }}

@@ -13,12 +13,14 @@ import {
   AmbientLevels,
   AudioStudioEngine,
 } from "@/lib/audio-studio";
-import { AXIOS_API } from "@/api/api.service";
+import { AXIOS_API, ArtistCredit } from "@/api/api.service";
+import { useAuth } from "@/contexts/auth-context";
 
 export interface Song {
   id: string;
   title: string;
   artist: string;
+  artists?: ArtistCredit[];
   album: string;
   duration: number;
   audioUrl?: string;
@@ -66,6 +68,13 @@ interface MusicPlayerContextType {
   sleepSecondsLeft: number | null;
   setSleepTimerMinutes: (minutes: number | null) => void;
 
+  // Real-time synced Liked Songs state
+  likedSongIds: Set<string>;
+  likedCount: number;
+  isSongLiked: (songId?: string) => boolean;
+  toggleSongLike: (songId: string) => Promise<boolean>;
+  refreshLikedSongs: () => Promise<void>;
+
   // Player actions
   playSong: (song: Song, list?: Song[]) => void;
   playPause: () => void;
@@ -87,7 +96,9 @@ export function MusicPlayerProvider({
 }: {
   children: React.ReactNode;
 }) {
+  const { isAuthenticated } = useAuth();
   const [currentSong, setCurrentSongState] = useState<Song | null>(null);
+  const [likedSongIds, setLikedSongIds] = useState<Set<string>>(new Set());
   const [isPlaying, setIsPlaying] = useState(false);
   const [currentTime, setCurrentTime] = useState(0);
   const [duration, setDuration] = useState(0);
@@ -340,18 +351,88 @@ export function MusicPlayerProvider({
     );
   }, []);
 
+  const refreshLikedSongs = useCallback(async () => {
+    if (!isAuthenticated) {
+      setLikedSongIds(new Set());
+      return;
+    }
+    try {
+      const res = await AXIOS_API.INTERACTION.getLikedSongs();
+      if (res.result?.status && res.data) {
+        setLikedSongIds(new Set(res.data.map((s) => s.id)));
+      }
+    } catch {
+      // keep existing state
+    }
+  }, [isAuthenticated]);
+
+  useEffect(() => {
+    refreshLikedSongs();
+  }, [refreshLikedSongs]);
+
+  const isSongLiked = useCallback(
+    (songId?: string) => Boolean(songId && likedSongIds.has(songId)),
+    [likedSongIds]
+  );
+
+  const toggleSongLike = useCallback(
+    async (songId: string): Promise<boolean> => {
+      if (!isAuthenticated) return false;
+      const wasLiked = likedSongIds.has(songId);
+      const optimistic = !wasLiked;
+
+      setLikedSongIds((prev) => {
+        const next = new Set(prev);
+        if (optimistic) next.add(songId);
+        else next.delete(songId);
+        return next;
+      });
+      setCurrentSongState((prev) =>
+        prev && prev.id === songId ? { ...prev, isLiked: optimistic } : prev
+      );
+
+      try {
+        const res = await AXIOS_API.INTERACTION.toggleLike(songId);
+        if (res.result?.status && res.data) {
+          const confirmed = res.data.liked;
+          setLikedSongIds((prev) => {
+            const next = new Set(prev);
+            if (confirmed) next.add(songId);
+            else next.delete(songId);
+            return next;
+          });
+          setCurrentSongState((prev) =>
+            prev && prev.id === songId ? { ...prev, isLiked: confirmed } : prev
+          );
+          return confirmed;
+        }
+      } catch {
+        // revert on error
+        setLikedSongIds((prev) => {
+          const next = new Set(prev);
+          if (wasLiked) next.add(songId);
+          else next.delete(songId);
+          return next;
+        });
+      }
+      return wasLiked;
+    },
+    [isAuthenticated, likedSongIds]
+  );
+
   const toggleLike = useCallback(() => {
     if (!currentSong) return;
-    setCurrentSongState((prev) =>
-      prev ? { ...prev, isLiked: !prev.isLiked } : null
-    );
-    AXIOS_API.INTERACTION.toggleLike(currentSong.id).catch(() => {});
-  }, [currentSong]);
+    toggleSongLike(currentSong.id);
+  }, [currentSong, toggleSongLike]);
+
+  const resolvedCurrentSong = currentSong
+    ? { ...currentSong, isLiked: likedSongIds.has(currentSong.id) }
+    : null;
 
   return (
     <MusicPlayerContext.Provider
       value={{
-        currentSong,
+        currentSong: resolvedCurrentSong,
         setCurrentSong,
         isPlaying,
         setIsPlaying,
@@ -381,6 +462,11 @@ export function MusicPlayerProvider({
         resetPomodoro,
         sleepSecondsLeft,
         setSleepTimerMinutes,
+        likedSongIds,
+        likedCount: likedSongIds.size,
+        isSongLiked,
+        toggleSongLike,
+        refreshLikedSongs,
         playSong,
         playPause,
         skipNext,

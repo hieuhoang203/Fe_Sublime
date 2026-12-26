@@ -6,6 +6,7 @@ import { useSongDrawer } from "@/contexts/song-drawer-context";
 import { useMusicPlayer, Song } from "@/contexts/music-player-context";
 import { useAuth } from "@/contexts/auth-context";
 import { AXIOS_API, SongItem } from "@/api/api.service";
+import { ArtistLinks } from "@/components/ui/artist-links";
 import { Button } from "@/components/ui/button";
 import { Play, Pause, Heart, Search, Clock, Music, Loader2 } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -15,6 +16,7 @@ function mapSong(item: SongItem): Song {
     id: item.id,
     title: item.name,
     artist: item.artistName || "Unknown Artist",
+    artists: item.artists,
     album: item.albumName || "Single",
     duration: item.duration || 0,
     audioUrl: item.audio,
@@ -28,7 +30,7 @@ function mapSong(item: SongItem): Song {
 export default function LikedSongs() {
   const { isAuthenticated, user } = useAuth();
   const { openDrawer } = useSongDrawer();
-  const { currentSong, isPlaying, playSong } = useMusicPlayer();
+  const { currentSong, isPlaying, playSong, toggleSongLike } = useMusicPlayer();
   const [likedSongs, setLikedSongs] = useState<Song[]>([]);
   const [loading, setLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState("");
@@ -57,7 +59,7 @@ export default function LikedSongs() {
   const handleUnlike = async (e: React.MouseEvent, songId: string) => {
     e.stopPropagation();
     setLikedSongs((prev) => prev.filter((s) => s.id !== songId));
-    await AXIOS_API.INTERACTION.toggleLike(songId).catch(() => {});
+    await toggleSongLike(songId);
   };
 
   const filtered = likedSongs.filter(
@@ -210,9 +212,12 @@ export default function LikedSongs() {
                         >
                           {song.title}
                         </p>
-                        <p className="text-xs text-[#b3b3b3] truncate">
-                          {song.artist}
-                        </p>
+                        <div className="text-xs text-[#b3b3b3] truncate">
+                          <ArtistLinks
+                            artists={song.artists}
+                            fallbackName={song.artist}
+                          />
+                        </div>
                       </div>
                     </div>
 

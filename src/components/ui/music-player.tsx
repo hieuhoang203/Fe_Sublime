@@ -26,11 +26,14 @@ import {
 import { cn } from "@/lib/utils";
 import { useMusicPlayer } from "@/contexts/music-player-context";
 import { AudioFxPreset } from "@/lib/audio-studio";
+import { ArtistCredit } from "@/api/api.service";
+import { ArtistLinks } from "@/components/ui/artist-links";
 
 interface Song {
   id: string;
   title: string;
   artist: string;
+  artists?: ArtistCredit[];
   album: string;
   duration: number;
   audioUrl?: string;
@@ -192,9 +195,16 @@ export function MusicPlayer({
           >
             {currentSong?.title || "No track selected"}
           </button>
-          <p className="text-[11px] sm:text-xs text-[#b3b3b3] hover:text-white hover:underline truncate cursor-pointer">
-            {currentSong?.artist || "Unknown artist"}
-          </p>
+          <div className="text-[11px] sm:text-xs text-[#b3b3b3] truncate">
+            {currentSong ? (
+              <ArtistLinks
+                artists={currentSong.artists}
+                fallbackName={currentSong.artist || "Unknown artist"}
+              />
+            ) : (
+              <span>Unknown artist</span>
+            )}
+          </div>
         </div>
 
         <button

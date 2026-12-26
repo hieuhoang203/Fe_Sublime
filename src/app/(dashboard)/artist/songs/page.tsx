@@ -2,8 +2,16 @@
 
 import { useState, useEffect, useCallback } from "react";
 import Link from "next/link";
-import { AXIOS_API, GenreItem, SongItem } from "@/api/api.service";
+import {
+  AXIOS_API,
+  AlbumItem,
+  CollaborationInviteItem,
+  GenreItem,
+  SongItem,
+} from "@/api/api.service";
 import { uploadToCloudinary } from "@/lib/cloudinary-upload";
+import { ArtistCollabPicker } from "@/components/ui/artist-collab-picker";
+import { CustomSelect } from "@/components/ui/custom-select";
 import { Button } from "@/components/ui/button";
 import { useConfirmDialog } from "@/components/ui/confirm-dialog";
 import { useSongDrawer } from "@/contexts/song-drawer-context";
@@ -21,6 +29,8 @@ import {
   Image as ImageIcon,
   FileAudio,
   Check,
+  Users,
+  LogOut,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -29,7 +39,10 @@ export default function ArtistSongs() {
   const { openDrawer } = useSongDrawer();
   const { setCurrentSong, setIsPlaying } = useMusicPlayer();
   const [songs, setSongs] = useState<SongItem[]>([]);
+  const [invites, setInvites] = useState<CollaborationInviteItem[]>([]);
+  const [respondingSongId, setRespondingSongId] = useState<string | null>(null);
   const [genres, setGenres] = useState<GenreItem[]>([]);
+  const [albums, setAlbums] = useState<AlbumItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [search, setSearch] = useState("");
@@ -38,9 +51,11 @@ export default function ArtistSongs() {
   const [editingSong, setEditingSong] = useState<SongItem | null>(null);
   const [editName, setEditName] = useState("");
   const [editGenreId, setEditGenreId] = useState("");
+  const [editAlbumId, setEditAlbumId] = useState("");
   const [editReleaseDate, setEditReleaseDate] = useState("");
   const [editDescription, setEditDescription] = useState("");
   const [editLyrics, setEditLyrics] = useState("");
+  const [editCollaboratorIds, setEditCollaboratorIds] = useState<string[]>([]);
   const [editCoverFile, setEditCoverFile] = useState<File | null>(null);
   const [editCoverPreview, setEditCoverPreview] = useState<string | null>(null);
   const [editAudioFile, setEditAudioFile] = useState<File | null>(null);
@@ -52,11 +67,17 @@ export default function ArtistSongs() {
     setLoading(true);
     setError(null);
     try {
-      const res = await AXIOS_API.SONG.getMySongs();
-      if (res.result?.status && res.data) {
-        setSongs(res.data);
+      const [songsRes, invitesRes] = await Promise.all([
+        AXIOS_API.SONG.getMySongs(),
+        AXIOS_API.SONG.getPendingCollaborations().catch(() => null),
+      ]);
+      if (songsRes.result?.status && songsRes.data) {
+        setSongs(songsRes.data);
       } else {
-        setError(res.result?.responseMessage || "Failed to load your songs.");
+        setError(songsRes.result?.responseMessage || "Failed to load your songs.");
+      }
+      if (invitesRes?.result?.status && invitesRes.data) {
+        setInvites(invitesRes.data);
       }
     } catch {
       setError("Cannot reach backend server to load songs.");
@@ -64,6 +85,41 @@ export default function ArtistSongs() {
       setLoading(false);
     }
   }, []);
+
+  const handleRespondInvite = async (songId: string, accept: boolean) => {
+    setRespondingSongId(songId);
+    setError(null);
+    try {
+      const res = await AXIOS_API.SONG.respondCollaboration(songId, accept);
+      if (res.result?.status) {
+        setInvites((prev) => prev.filter((inv) => inv.songId !== songId));
+        if (accept) {
+          await fetchMySongs();
+        }
+      } else {
+        setError(res.result?.responseMessage || "Failed to respond to invitation.");
+      }
+    } finally {
+      setRespondingSongId(null);
+    }
+  };
+
+  const handleLeaveCollab = async (song: SongItem) => {
+    await confirm({
+      title: "Leave Collaboration",
+      description: `Remove your artist credit from "${song.name}"?`,
+      variant: "destructive",
+      confirmText: "Leave",
+      onConfirm: async () => {
+        const res = await AXIOS_API.SONG.leaveCollaboration(song.id);
+        if (res.result?.status) {
+          setSongs((prev) => prev.filter((s) => s.id !== song.id));
+        } else {
+          setError(res.result?.responseMessage || "Failed to leave collaboration.");
+        }
+      },
+    });
+  };
 
   useEffect(() => {
     fetchMySongs();
@@ -74,15 +130,28 @@ export default function ArtistSongs() {
         }
       })
       .catch(() => {});
+    AXIOS_API.ALBUM.getMyAlbums()
+      .then((res) => {
+        if (res.result?.status && res.data) {
+          setAlbums(res.data);
+        }
+      })
+      .catch(() => {});
   }, [fetchMySongs]);
 
   const openEditModal = (song: SongItem) => {
     setEditingSong(song);
     setEditName(song.name || "");
     setEditGenreId(song.genreId || "");
+    setEditAlbumId(song.albumId || "");
     setEditReleaseDate(song.releaseDate || "");
     setEditDescription(song.description || "");
     setEditLyrics(song.lyrics || "");
+    const featAccepted = (song.artists || [])
+      .filter((a) => a.artistRole === "FEAT")
+      .map((a) => a.id);
+    const featPending = (song.pendingCollaborators || []).map((a) => a.id);
+    setEditCollaboratorIds(Array.from(new Set([...featAccepted, ...featPending])));
     setEditCoverFile(null);
     setEditCoverPreview(song.avatar || null);
     setEditAudioFile(null);
@@ -138,10 +207,12 @@ export default function ArtistSongs() {
         audio: audioUrl,
         avatar: avatarUrl,
         duration,
+        albumId: editAlbumId,
         genreId: editGenreId,
         description: editDescription.trim(),
         lyrics: editLyrics,
         releaseDate: editReleaseDate || undefined,
+        collaboratorIds: editCollaboratorIds,
       });
 
       if (!res.result?.status || !res.data) {
@@ -226,6 +297,95 @@ export default function ArtistSongs() {
         </div>
       )}
 
+      {/* Pending Collaboration Invitations */}
+      {invites.length > 0 && (
+        <div className="bg-[#181818] border border-[#1ed760]/30 rounded-xl p-4 sm:p-5 space-y-3">
+          <div className="flex items-center gap-2">
+            <Users className="h-4 w-4 text-[#1ed760]" />
+            <h2 className="text-sm font-extrabold text-white">
+              Collaboration Invitations ({invites.length})
+            </h2>
+          </div>
+          <div className="space-y-2">
+            {invites.map((inv) => (
+              <div
+                key={inv.ownId}
+                className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3 rounded-lg bg-white/[0.04] border border-white/[0.06]"
+              >
+                <div className="flex items-center gap-3 min-w-0">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (!inv.audio) return;
+                      const playable = {
+                        id: inv.songId,
+                        title: inv.songName,
+                        artist: inv.invitedByName,
+                        album: "Collaboration Invite",
+                        duration: inv.duration || 0,
+                        audioUrl: inv.audio,
+                        coverUrl: inv.songAvatar || "",
+                      };
+                      setCurrentSong(playable);
+                      setIsPlaying(true);
+                      openDrawer(playable);
+                    }}
+                    className="w-11 h-11 rounded bg-[#282828] overflow-hidden shrink-0 flex items-center justify-center relative group"
+                    title="Preview track"
+                  >
+                    {inv.songAvatar ? (
+                      <img
+                        src={inv.songAvatar}
+                        alt={inv.songName}
+                        className="w-full h-full object-cover"
+                      />
+                    ) : (
+                      <Music className="h-4 w-4 text-[#b3b3b3]" />
+                    )}
+                    <span className="absolute inset-0 bg-black/50 opacity-0 group-hover:opacity-100 flex items-center justify-center transition-opacity">
+                      <Play className="h-4 w-4 text-[#1ed760] fill-current" />
+                    </span>
+                  </button>
+                  <div className="min-w-0">
+                    <p className="text-sm font-bold text-white truncate">
+                      {inv.songName}
+                    </p>
+                    <p className="text-xs text-[#b3b3b3] truncate">
+                      Invited by <span className="text-white font-semibold">{inv.invitedByName}</span>
+                    </p>
+                  </div>
+                </div>
+
+                <div className="flex items-center gap-2 shrink-0">
+                  <Button
+                    type="button"
+                    variant="spotify"
+                    size="sm"
+                    disabled={respondingSongId === inv.songId}
+                    onClick={() => handleRespondInvite(inv.songId, true)}
+                    className="h-8 px-4 text-xs"
+                  >
+                    <Check className="h-3.5 w-3.5 mr-1" />
+                    Accept
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="spotifySecondary"
+                    size="sm"
+                    disabled={respondingSongId === inv.songId}
+                    onClick={() => handleRespondInvite(inv.songId, false)}
+                    className="h-8 px-4 text-xs"
+                  >
+                    <X className="h-3.5 w-3.5 mr-1" />
+                    Decline
+                  </Button>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
       {loading ? (
         <div className="flex items-center justify-center py-20 text-[#b3b3b3] gap-2">
           <Loader2 className="h-5 w-5 animate-spin text-[#1ed760]" />
@@ -271,6 +431,7 @@ export default function ArtistSongs() {
                         id: song.id,
                         title: song.name,
                         artist: song.artistName,
+                        artists: song.artists,
                         album: song.albumName || "Single",
                         duration: song.duration || 180,
                         audioUrl: song.audio,
@@ -298,11 +459,24 @@ export default function ArtistSongs() {
                     </span>
                   </button>
                   <div className="min-w-0">
-                    <p className="text-sm font-semibold text-white truncate">
-                      {song.name}
-                    </p>
+                    <div className="flex items-center gap-1.5 min-w-0">
+                      <p className="text-sm font-semibold text-white truncate">
+                        {song.name}
+                      </p>
+                      {song.isMainArtist === false && (
+                        <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-sky-500/15 text-sky-300 shrink-0">
+                          Collab
+                        </span>
+                      )}
+                    </div>
                     <p className="text-xs text-[#b3b3b3] truncate">
-                      {song.releaseDate || "Single"}
+                      {song.artistName}
+                      {song.pendingCollaborators && song.pendingCollaborators.length > 0 && (
+                        <span className="text-amber-400">
+                          {" "}
+                          • {song.pendingCollaborators.length} invite pending
+                        </span>
+                      )}
                     </p>
                   </div>
                 </div>
@@ -335,24 +509,37 @@ export default function ArtistSongs() {
                 </div>
 
                 <div className="flex items-center justify-end gap-1">
-                  {song.status === 0 && (
+                  {song.isMainArtist !== false ? (
+                    <>
+                      {song.status === 0 && (
+                        <button
+                          type="button"
+                          onClick={() => openEditModal(song)}
+                          title="Edit pending track"
+                          className="p-1.5 rounded-md text-[#b3b3b3] hover:text-[#1ed760] hover:bg-[#1ed760]/15 transition-colors"
+                        >
+                          <Pencil className="h-4 w-4" />
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => handleDelete(song)}
+                        title="Delete"
+                        className="p-1.5 rounded-md text-[#b3b3b3] hover:text-[#f15e6c] hover:bg-[#f15e6c]/15 transition-colors"
+                      >
+                        <Trash2 className="h-4 w-4" />
+                      </button>
+                    </>
+                  ) : (
                     <button
                       type="button"
-                      onClick={() => openEditModal(song)}
-                      title="Edit pending track"
-                      className="p-1.5 rounded-md text-[#b3b3b3] hover:text-[#1ed760] hover:bg-[#1ed760]/15 transition-colors"
+                      onClick={() => handleLeaveCollab(song)}
+                      title="Leave collaboration credits"
+                      className="p-1.5 rounded-md text-[#b3b3b3] hover:text-[#f15e6c] hover:bg-[#f15e6c]/15 transition-colors"
                     >
-                      <Pencil className="h-4 w-4" />
+                      <LogOut className="h-4 w-4" />
                     </button>
                   )}
-                  <button
-                    type="button"
-                    onClick={() => handleDelete(song)}
-                    title="Delete"
-                    className="p-1.5 rounded-md text-[#b3b3b3] hover:text-[#f15e6c] hover:bg-[#f15e6c]/15 transition-colors"
-                  >
-                    <Trash2 className="h-4 w-4" />
-                  </button>
                 </div>
               </div>
             ))}
@@ -425,53 +612,65 @@ export default function ArtistSongs() {
                 </label>
 
                 <div className="sm:col-span-2 space-y-3.5">
-                  <div className="space-y-1">
+                  <div className="space-y-1.5">
                     <label className="text-[11px] font-bold uppercase tracking-wider text-[#b3b3b3] block">
-                      Track Title *
+                      Track Title <span className="text-[#f15e6c]">*</span>
                     </label>
                     <input
                       type="text"
                       value={editName}
                       onChange={(e) => setEditName(e.target.value)}
                       disabled={savingEdit}
-                      className="w-full form-input-enhanced h-10"
+                      className="h-11 w-full rounded-lg bg-[#121212] border border-white/10 hover:border-white/25 focus:border-[#1ed760] focus:ring-1 focus:ring-[#1ed760] px-3.5 text-sm text-white placeholder:text-[#7a7a7a] focus:outline-none transition-colors"
                     />
                   </div>
 
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    <div className="space-y-1">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                    <div className="space-y-1.5">
                       <label className="text-[11px] font-bold uppercase tracking-wider text-[#b3b3b3] block">
                         Genre
                       </label>
-                      <select
+                      <CustomSelect
                         value={editGenreId}
-                        onChange={(e) => setEditGenreId(e.target.value)}
+                        onChange={setEditGenreId}
                         disabled={savingEdit}
-                        className="w-full enhanced-select h-10"
-                      >
-                        <option value="" className="bg-[#282828]">
-                          No genre
-                        </option>
-                        {genres.map((g) => (
-                          <option key={g.id} value={g.id} className="bg-[#282828]">
-                            {g.name}
-                          </option>
-                        ))}
-                      </select>
-                    </div>
-
-                    <div className="space-y-1">
-                      <label className="text-[11px] font-bold uppercase tracking-wider text-[#b3b3b3] block">
-                        Release Date
-                      </label>
-                      <input
-                        type="date"
-                        value={editReleaseDate}
-                        onChange={(e) => setEditReleaseDate(e.target.value)}
-                        disabled={savingEdit}
-                        className="w-full form-input-enhanced h-10"
+                        placeholder="No genre"
+                        options={[
+                          { value: "", label: "No genre" },
+                          ...genres.map((g) => ({ value: g.id, label: g.name })),
+                        ]}
                       />
                     </div>
+
+                    <div className="space-y-1.5">
+                      <label className="text-[11px] font-bold uppercase tracking-wider text-[#b3b3b3] block">
+                        Album
+                      </label>
+                      <CustomSelect
+                        value={editAlbumId}
+                        onChange={setEditAlbumId}
+                        disabled={savingEdit}
+                        placeholder="Single (no album)"
+                        options={[
+                          { value: "", label: "Single (no album)" },
+                          ...albums.map((a) => ({ value: a.id, label: a.title })),
+                        ]}
+                      />
+                    </div>
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <label className="text-[11px] font-bold uppercase tracking-wider text-[#b3b3b3] block">
+                      Release Date
+                    </label>
+                    <input
+                      type="date"
+                      value={editReleaseDate}
+                      onChange={(e) => setEditReleaseDate(e.target.value)}
+                      disabled={savingEdit}
+                      style={{ colorScheme: "dark" }}
+                      className="h-11 w-full rounded-lg bg-[#121212] border border-white/10 hover:border-white/25 focus:border-[#1ed760] focus:ring-1 focus:ring-[#1ed760] px-3.5 text-sm text-white focus:outline-none transition-colors"
+                    />
                   </div>
 
                   {/* Optional Audio Replacement */}
@@ -520,7 +719,13 @@ export default function ArtistSongs() {
                 </div>
               </div>
 
-              <div className="space-y-1">
+              <ArtistCollabPicker
+                selectedIds={editCollaboratorIds}
+                onChange={setEditCollaboratorIds}
+                disabled={savingEdit}
+              />
+
+              <div className="space-y-1.5">
                 <label className="text-[11px] font-bold uppercase tracking-wider text-[#b3b3b3] block">
                   Description
                 </label>
@@ -530,11 +735,11 @@ export default function ArtistSongs() {
                   onChange={(e) => setEditDescription(e.target.value)}
                   disabled={savingEdit}
                   placeholder="Short story or credits..."
-                  className="w-full form-input-enhanced h-10"
+                  className="h-11 w-full rounded-lg bg-[#121212] border border-white/10 hover:border-white/25 focus:border-[#1ed760] focus:ring-1 focus:ring-[#1ed760] px-3.5 text-sm text-white placeholder:text-[#7a7a7a] focus:outline-none transition-colors"
                 />
               </div>
 
-              <div className="space-y-1">
+              <div className="space-y-1.5">
                 <label className="text-[11px] font-bold uppercase tracking-wider text-[#b3b3b3] block">
                   Lyrics
                 </label>
@@ -544,7 +749,7 @@ export default function ArtistSongs() {
                   onChange={(e) => setEditLyrics(e.target.value)}
                   disabled={savingEdit}
                   placeholder="Song lyrics..."
-                  className="w-full rounded-md bg-[#121212] border border-[#727272] focus:border-white p-3 text-sm text-white placeholder:text-[#a7a7a7] focus:outline-none"
+                  className="w-full rounded-lg bg-[#121212] border border-white/10 hover:border-white/25 focus:border-[#1ed760] focus:ring-1 focus:ring-[#1ed760] p-3.5 text-sm text-white placeholder:text-[#7a7a7a] focus:outline-none transition-colors"
                 />
               </div>
 

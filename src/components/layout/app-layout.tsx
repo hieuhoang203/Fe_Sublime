@@ -10,7 +10,9 @@ import { useMusicPlayer } from "@/contexts/music-player-context";
 import { useAuth } from "@/contexts/auth-context";
 import { AXIOS_API, SongMomentItem } from "@/api/api.service";
 import { usePathname, useRouter } from "next/navigation";
+import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
+import { ArtistLinks } from "@/components/ui/artist-links";
 import {
   X,
   Play,
@@ -21,6 +23,7 @@ import {
   Loader2,
   Sparkles,
   Send,
+  Mic2,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -54,6 +57,7 @@ function AppLayoutContent({
   const [momentText, setMomentText] = useState("");
   const [momentEmoji, setMomentEmoji] = useState("🔥");
   const [postingMoment, setPostingMoment] = useState(false);
+  const [followedArtistsMap, setFollowedArtistsMap] = useState<Record<string, boolean>>({});
 
   const requiresAdmin = pathname.startsWith("/admin");
   const requiresArtist = pathname.startsWith("/artist");
@@ -191,9 +195,12 @@ function AppLayoutContent({
                   <h3 className="text-xl font-bold text-white truncate">
                     {activeSong.title}
                   </h3>
-                  <p className="text-sm text-[#b3b3b3] truncate">
-                    {activeSong.artist}
-                  </p>
+                  <div className="text-sm text-[#b3b3b3] truncate">
+                    <ArtistLinks
+                      artists={activeSong.artists}
+                      fallbackName={activeSong.artist}
+                    />
+                  </div>
                 </div>
                 <div className="flex items-center gap-1.5 shrink-0">
                   <button
@@ -313,26 +320,92 @@ function AppLayoutContent({
                 </form>
               </div>
 
-              {/* About Artist */}
+              {/* Spotify-style Credits / Participating Artists */}
               <div className="rounded-lg bg-[#1f1f1f] overflow-hidden">
-                <div className="h-24 bg-gradient-to-br from-[#2d3a4b] to-[#121212] p-4 flex flex-col justify-between">
-                  <span className="text-xs font-bold text-white">
-                    About the artist
+                <div className="px-4 pt-4 pb-2 flex items-center justify-between">
+                  <span className="text-sm font-bold text-white">
+                    {activeSong.artists && activeSong.artists.length > 1
+                      ? "Credits & Artists"
+                      : "About the artist"}
                   </span>
-                  <div className="flex items-center gap-2">
-                    <Disc3 className="h-5 w-5 text-[#1ed760]" />
-                    <span className="text-base font-bold text-white">
-                      {activeSong.artist}
-                    </span>
+                  <Disc3 className="h-4 w-4 text-[#1ed760]" />
+                </div>
+
+                {activeSong.artists && activeSong.artists.length > 0 ? (
+                  <div className="px-4 pb-4 space-y-3 pt-1">
+                    {activeSong.artists.map((credit) => {
+                      const isFollowed = Boolean(followedArtistsMap[credit.id]);
+                      return (
+                        <div
+                          key={credit.id}
+                          className="flex items-center justify-between gap-3"
+                        >
+                          <Link
+                            href={`/user/artist/${credit.id}`}
+                            className="flex items-center gap-2.5 min-w-0 group"
+                          >
+                            <div className="w-9 h-9 rounded-full bg-[#282828] overflow-hidden shrink-0 flex items-center justify-center">
+                              {credit.avatar ? (
+                                <img
+                                  src={credit.avatar}
+                                  alt={credit.name}
+                                  className="w-full h-full object-cover"
+                                />
+                              ) : (
+                                <Mic2 className="h-4 w-4 text-[#1ed760]" />
+                              )}
+                            </div>
+                            <div className="min-w-0">
+                              <p className="text-sm font-bold text-white truncate group-hover:underline">
+                                {credit.name}
+                              </p>
+                              <p className="text-[11px] text-[#b3b3b3]">
+                                {credit.artistRole === "FEAT"
+                                  ? "Featured Artist"
+                                  : "Main Artist"}
+                              </p>
+                            </div>
+                          </Link>
+                          {isAuthenticated && user?.id !== credit.id && (
+                            <button
+                              type="button"
+                              onClick={async () => {
+                                const res = await AXIOS_API.INTERACTION.toggleFollow(
+                                  credit.id
+                                ).catch(() => null);
+                                if (res?.result?.status && res.data) {
+                                  setFollowedArtistsMap((prev) => ({
+                                    ...prev,
+                                    [credit.id]: res.data!.following,
+                                  }));
+                                }
+                              }}
+                              className={cn(
+                                "px-3 py-1 rounded-full text-xs font-bold transition-colors shrink-0 border",
+                                isFollowed
+                                  ? "border-[#1ed760] text-[#1ed760] bg-[#1ed760]/10"
+                                  : "border-white/30 text-white hover:border-white"
+                              )}
+                            >
+                              {isFollowed ? "Following" : "Follow"}
+                            </button>
+                          )}
+                        </div>
+                      );
+                    })}
                   </div>
-                </div>
-                <div className="p-4">
-                  <p className="text-xs text-[#b3b3b3] leading-relaxed">
-                    {activeSong.genre
-                      ? `Featured ${activeSong.genre} artist on Sublime.`
-                      : "Featured artist on Sublime."}
-                  </p>
-                </div>
+                ) : (
+                  <div className="px-4 pb-4 space-y-1">
+                    <p className="text-base font-bold text-white">
+                      {activeSong.artist}
+                    </p>
+                    <p className="text-xs text-[#b3b3b3] leading-relaxed">
+                      {activeSong.genre
+                        ? `Featured ${activeSong.genre} artist on Sublime.`
+                        : "Featured artist on Sublime."}
+                    </p>
+                  </div>
+                )}
               </div>
 
               {/* Lyrics */}

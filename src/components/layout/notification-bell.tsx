@@ -39,6 +39,7 @@ function NotificationTypeBadge({ type }: { type: string }) {
     case "SONG_APPROVED":
     case "ARTIST_APPROVED":
     case "ACCOUNT_ACTIVATED":
+    case "COLLAB_ACCEPTED":
       return (
         <span className="w-4 h-4 rounded-full bg-[#1ed760] text-black flex items-center justify-center">
           <CheckCircle2 className="h-3 w-3" />
@@ -46,6 +47,7 @@ function NotificationTypeBadge({ type }: { type: string }) {
       );
     case "SONG_REJECTED":
     case "ACCOUNT_SUSPENDED":
+    case "COLLAB_DECLINED":
       return (
         <span className="w-4 h-4 rounded-full bg-[#f15e6c] text-white flex items-center justify-center">
           <XCircle className="h-3 w-3" />
@@ -59,6 +61,7 @@ function NotificationTypeBadge({ type }: { type: string }) {
       );
     case "ARTIST_FOLLOWED":
     case "ARTIST_REGISTERED":
+    case "COLLAB_INVITED":
       return (
         <span className="w-4 h-4 rounded-full bg-sky-500 text-white flex items-center justify-center">
           <UserPlus className="h-2.5 w-2.5" />
@@ -100,11 +103,56 @@ function NotificationTypeBadge({ type }: { type: string }) {
   }
 }
 
+const NOTIFICATION_CATEGORIES: Array<{
+  id: string;
+  label: string;
+  types?: string[];
+}> = [
+  { id: "all", label: "All" },
+  {
+    id: "songs",
+    label: "Songs",
+    types: ["SONG_SUBMITTED", "SONG_APPROVED", "SONG_REJECTED", "NEW_RELEASE"],
+  },
+  {
+    id: "collabs",
+    label: "Collabs",
+    types: ["COLLAB_INVITED", "COLLAB_ACCEPTED", "COLLAB_DECLINED"],
+  },
+  {
+    id: "social",
+    label: "Social",
+    types: ["SONG_LIKED", "ARTIST_FOLLOWED", "SONG_MOMENT", "SONG_MOMENT_REPLY"],
+  },
+  {
+    id: "collections",
+    label: "Collections",
+    types: [
+      "PLAYLIST_COLLAB_ADDED",
+      "PLAYLIST_COLLAB_REMOVED",
+      "ALBUM_PUBLISHED",
+      "ALBUM_STATUS_UPDATED",
+    ],
+  },
+  {
+    id: "system",
+    label: "Account",
+    types: [
+      "ARTIST_REGISTERED",
+      "ARTIST_APPROVED",
+      "ACCOUNT_ACTIVATED",
+      "ACCOUNT_SUSPENDED",
+      "ADMIN_ANNOUNCEMENT",
+    ],
+  },
+];
+
 export function NotificationBell() {
   const router = useRouter();
   const {
     notifications,
     unreadCount,
+    unreadByType,
     loading,
     pushPermission,
     fcmToken,
@@ -116,7 +164,8 @@ export function NotificationBell() {
   } = useNotifications();
 
   const [open, setOpen] = useState(false);
-  const [filter, setFilter] = useState<"all" | "unread">("all");
+  const [category, setCategory] = useState<string>("all");
+  const [onlyUnread, setOnlyUnread] = useState(false);
   const [enablingPush, setEnablingPush] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
 
@@ -164,10 +213,23 @@ export function NotificationBell() {
     }
   };
 
-  const visibleItems =
-    filter === "unread"
-      ? notifications.filter((n) => !n.isRead)
-      : notifications;
+  const getCategoryUnread = (catId: string, types?: string[]) => {
+    if (catId === "all") return unreadCount;
+    if (!types) return 0;
+    return types.reduce((sum, t) => sum + (unreadByType[t] || 0), 0);
+  };
+
+  const activeCategoryDef = NOTIFICATION_CATEGORIES.find(
+    (c) => c.id === category
+  );
+
+  const visibleItems = notifications.filter((n) => {
+    if (onlyUnread && n.isRead) return false;
+    if (activeCategoryDef?.types) {
+      return activeCategoryDef.types.includes(n.type);
+    }
+    return true;
+  });
 
   return (
     <div className="relative" ref={containerRef}>
@@ -219,25 +281,52 @@ export function NotificationBell() {
               )}
             </div>
 
-            {/* Tabs + Firebase Push Status */}
-            <div className="flex items-center justify-between gap-2">
-              <div className="flex items-center gap-1.5">
-                {(["all", "unread"] as const).map((tab) => (
+            {/* Category Filter Pills with Exact Per-Category Unread Counts */}
+            <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5">
+              {NOTIFICATION_CATEGORIES.map((cat) => {
+                const catUnread = getCategoryUnread(cat.id, cat.types);
+                return (
                   <button
-                    key={tab}
+                    key={cat.id}
                     type="button"
-                    onClick={() => setFilter(tab)}
+                    onClick={() => setCategory(cat.id)}
                     className={cn(
-                      "px-3 py-1 rounded-full text-xs font-bold capitalize transition-colors",
-                      filter === tab
+                      "px-2.5 py-1 rounded-full text-[11px] font-bold transition-colors flex items-center gap-1.5 shrink-0",
+                      category === cat.id
                         ? "bg-white text-black"
                         : "bg-[#242424] text-[#b3b3b3] hover:text-white"
                     )}
                   >
-                    {tab}
+                    <span>{cat.label}</span>
+                    {catUnread > 0 && (
+                      <span
+                        className={cn(
+                          "min-w-[16px] h-4 px-1 rounded-full text-[10px] font-black flex items-center justify-center",
+                          category === cat.id
+                            ? "bg-black text-[#1ed760]"
+                            : "bg-[#1ed760] text-black"
+                        )}
+                      >
+                        {catUnread}
+                      </span>
+                    )}
                   </button>
-                ))}
-              </div>
+                );
+              })}
+            </div>
+
+            {/* Unread Toggle + Firebase Push Status */}
+            <div className="flex items-center justify-between gap-2 pt-0.5">
+              <button
+                type="button"
+                onClick={() => setOnlyUnread((p) => !p)}
+                className={cn(
+                  "text-[11px] font-semibold transition-colors",
+                  onlyUnread ? "text-[#1ed760]" : "text-[#8a8a8a] hover:text-white"
+                )}
+              >
+                {onlyUnread ? "Showing unread only" : "Filter: Unread only"}
+              </button>
 
               {pushPermission !== "unsupported" && (
                 <>
@@ -281,9 +370,9 @@ export function NotificationBell() {
               <div className="py-12 px-6 text-center space-y-2">
                 <Bell className="h-8 w-8 text-[#555] mx-auto" />
                 <p className="text-sm font-bold text-white">
-                  {filter === "unread"
+                  {onlyUnread
                     ? "You're all caught up!"
-                    : "No notifications yet"}
+                    : "No notifications in this section"}
                 </p>
                 <p className="text-xs text-[#8a8a8a]">
                   Track approvals, likes, follows, song moments, and playlist

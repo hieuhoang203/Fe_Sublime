@@ -115,6 +115,36 @@ export interface GenrePayload {
   description?: string;
 }
 
+export interface ArtistCredit {
+  id: string;
+  name: string;
+  avatar?: string | null;
+  artistRole: "MAIN" | "FEAT";
+  inviteStatus?: number; // 0=PENDING, 1=ACCEPTED, 2=DECLINED
+}
+
+export interface ArtistDirectoryItem {
+  id: string;
+  name: string;
+  stageName?: string | null;
+  avatar?: string | null;
+  followers: number;
+}
+
+export interface CollaborationInviteItem {
+  ownId: string;
+  songId: string;
+  songName: string;
+  songAvatar?: string | null;
+  audio?: string;
+  duration: number;
+  songStatus: number;
+  invitedById?: string | null;
+  invitedByName: string;
+  invitedByAvatar?: string | null;
+  createdDate?: string;
+}
+
 export interface SongItem {
   id: string;
   name: string;
@@ -127,6 +157,9 @@ export interface SongItem {
   status: number; // 0=PENDING, 1=APPROVED, 2=REJECTED
   artistId?: string;
   artistName: string;
+  artists?: ArtistCredit[];
+  pendingCollaborators?: ArtistCredit[];
+  isMainArtist?: boolean;
   genreId?: string;
   genreName?: string;
   albumId?: string;
@@ -144,6 +177,7 @@ export interface CreateSongPayload {
   description?: string;
   lyrics?: string;
   releaseDate?: string;
+  collaboratorIds?: string[];
 }
 
 export interface ApiResult {
@@ -364,6 +398,24 @@ const SONG = {
     );
     return res.data;
   },
+  getPendingCollaborations: async () => {
+    const res = await axiosHelper().get<ApiResponse<CollaborationInviteItem[]>>(
+      "/api/artist/collaborations/pending"
+    );
+    return res.data;
+  },
+  respondCollaboration: async (songId: string, accept: boolean) => {
+    const res = await axiosHelper().post<
+      ApiResponse<{ songId: string; accepted: boolean }>
+    >(`/api/artist/collaborations/${songId}/respond`, { accept });
+    return res.data;
+  },
+  leaveCollaboration: async (songId: string) => {
+    const res = await axiosHelper().delete<
+      ApiResponse<{ songId: string; left: boolean }>
+    >(`/api/artist/collaborations/${songId}/leave`);
+    return res.data;
+  },
 };
 
 export interface SongMomentItem {
@@ -437,6 +489,7 @@ export interface PlaylistSongItem {
   name: string;
   artist: string;
   artistId?: string | null;
+  artists?: ArtistCredit[];
   album: string;
   duration: number;
   audioUrl?: string;
@@ -496,6 +549,7 @@ export interface UserLibraryPayload {
   albums: Array<{
     id: string;
     name: string;
+    artistId?: string | null;
     artist: string;
     coverImage?: string | null;
     releaseDate?: string | null;
@@ -597,12 +651,40 @@ const INTERACTION = {
   },
 };
 
+export interface ArtistDetailPayload {
+  id: string;
+  name: string;
+  stageName?: string | null;
+  firstName?: string;
+  lastName?: string;
+  avatar?: string | null;
+  bio?: string | null;
+  location?: string | null;
+  followerCount: number;
+  isFollowing: boolean;
+  totalPlays: number;
+  totalSongs: number;
+  totalAlbums: number;
+  songs: Array<SongItem & { playCount?: number; isLiked?: boolean }>;
+  albums: Array<{
+    id: string;
+    title: string;
+    coverImage?: string | null;
+    releaseDate?: string | null;
+    totalTracks: number;
+    durationSeconds: number;
+    description?: string | null;
+  }>;
+  collaborators: ArtistDirectoryItem[];
+}
+
 export interface NotificationItem {
   id: string;
   type: string;
   title: string;
   message: string;
   link: string;
+  sectionRoute?: string;
   imageUrl?: string | null;
   isRead: boolean;
   createdDate?: string;
@@ -614,6 +696,8 @@ export interface NotificationItem {
 export interface NotificationsPayload {
   items: NotificationItem[];
   unreadCount: number;
+  unreadByType?: Record<string, number>;
+  unreadByRoute?: Record<string, number>;
   fcmReady?: boolean;
 }
 
@@ -685,6 +769,19 @@ const ALBUM = {
 };
 
 const ARTIST = {
+  getAll: async (q?: string) => {
+    const qs = q ? `?q=${encodeURIComponent(q)}` : "";
+    const res = await axiosHelper().get<ApiResponse<ArtistDirectoryItem[]>>(
+      `/api/artists${qs}`
+    );
+    return res.data;
+  },
+  getDetail: async (id: string) => {
+    const res = await axiosHelper().get<ApiResponse<ArtistDetailPayload>>(
+      `/api/artists/${id}`
+    );
+    return res.data;
+  },
   getAnalytics: async () => {
     const res = await axiosHelper().get<ApiResponse<ArtistAnalyticsPayload>>("/api/artist/analytics");
     return res.data;
@@ -747,6 +844,12 @@ const NOTIFICATION = {
     const res = await axiosHelper().patch<ApiResponse<{ updated: number }>>(
       "/api/notifications/read-all"
     );
+    return res.data;
+  },
+  markRouteAsRead: async (route: string) => {
+    const res = await axiosHelper().patch<
+      ApiResponse<{ route: string; updated: number }>
+    >(`/api/notifications/read-by-route?route=${encodeURIComponent(route)}`);
     return res.data;
   },
   delete: async (id: string) => {

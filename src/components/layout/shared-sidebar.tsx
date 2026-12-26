@@ -1,11 +1,11 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect } from "react";
 import { OptimizedLink } from "./optimized-link";
 import { usePathname } from "next/navigation";
 import { useSidebar } from "@/contexts/sidebar-context";
-import { useAuth } from "@/contexts/auth-context";
-import { AXIOS_API } from "@/api/api.service";
+import { useNotifications } from "@/contexts/notification-context";
+import { useMusicPlayer } from "@/contexts/music-player-context";
 import { cn } from "@/lib/utils";
 import {
   Tooltip,
@@ -88,8 +88,8 @@ export function SharedSidebar({ userType }: SidebarProps) {
   const pathname = usePathname();
   const { isCollapsed, isInitialized, toggleSidebar, isMobileOpen, closeMobile } =
     useSidebar();
-  const { isAuthenticated } = useAuth();
-  const [likedCount, setLikedCount] = useState<number>(0);
+  const { unreadByRoute, markRouteAsRead } = useNotifications();
+  const { likedCount } = useMusicPlayer();
   const navItems = getNavItems(userType);
 
   // Auto-close mobile drawer on route navigation
@@ -107,20 +107,6 @@ export function SharedSidebar({ userType }: SidebarProps) {
     return () => window.removeEventListener("keydown", onKey);
   }, [isMobileOpen, closeMobile]);
 
-  useEffect(() => {
-    if (userType !== "user" || !isAuthenticated) {
-      setLikedCount(0);
-      return;
-    }
-    AXIOS_API.INTERACTION.getLikedSongs()
-      .then((res) => {
-        if (res.result?.status && res.data) {
-          setLikedCount(res.data.length);
-        }
-      })
-      .catch(() => {});
-  }, [userType, isAuthenticated]);
-
   if (!isInitialized) {
     return (
       <aside className="hidden md:block w-[260px] lg:w-[280px] shrink-0 bg-[#121212] rounded-lg h-full" />
@@ -129,29 +115,52 @@ export function SharedSidebar({ userType }: SidebarProps) {
 
   const renderNavAndLibrary = (compact: boolean, onItemClick?: () => void) => (
     <>
-      {/* Navigation Links */}
+      {/* Navigation Links with Per-Section Live Unread Badges */}
       <nav className="px-2 py-1 space-y-0.5">
         {navItems.map((item) => {
           const isActive = pathname === item.href;
+          const sectionUnread = unreadByRoute[item.href] || 0;
+          const handleNavClick = () => {
+            if (sectionUnread > 0) {
+              markRouteAsRead(item.href);
+            }
+            onItemClick?.();
+          };
           const linkContent = (
             <OptimizedLink
               href={item.href}
-              onClick={onItemClick}
+              onClick={handleNavClick}
               className={cn(
-                "flex items-center gap-3.5 rounded-md text-sm font-semibold transition-colors duration-150",
+                "relative flex items-center gap-3.5 rounded-md text-sm font-semibold transition-colors duration-150",
                 compact ? "justify-center w-12 h-12 mx-auto" : "px-3 py-2.5",
                 isActive
                   ? "bg-[#232323] text-white"
                   : "text-[#b3b3b3] hover:text-white hover:bg-[#1f1f1f]"
               )}
             >
-              <item.icon
-                className={cn(
-                  "h-5 w-5 shrink-0",
-                  isActive ? "text-white" : "text-[#b3b3b3]"
+              <div className="relative shrink-0">
+                <item.icon
+                  className={cn(
+                    "h-5 w-5",
+                    isActive ? "text-white" : "text-[#b3b3b3]"
+                  )}
+                />
+                {compact && sectionUnread > 0 && (
+                  <span className="absolute -top-1.5 -right-2 min-w-[16px] h-4 px-1 rounded-full bg-[#1ed760] text-black text-[9px] font-black flex items-center justify-center ring-2 ring-[#121212]">
+                    {sectionUnread > 99 ? "99+" : sectionUnread}
+                  </span>
                 )}
-              />
-              {!compact && <span className="truncate">{item.name}</span>}
+              </div>
+              {!compact && (
+                <>
+                  <span className="truncate flex-1">{item.name}</span>
+                  {sectionUnread > 0 && (
+                    <span className="min-w-[20px] h-5 px-1.5 rounded-full bg-[#1ed760] text-black text-[10px] font-black flex items-center justify-center shrink-0">
+                      {sectionUnread > 99 ? "99+" : sectionUnread}
+                    </span>
+                  )}
+                </>
+              )}
             </OptimizedLink>
           );
 
@@ -165,6 +174,7 @@ export function SharedSidebar({ userType }: SidebarProps) {
                     className="bg-[#282828] border-white/10 text-white text-xs font-semibold"
                   >
                     {item.name}
+                    {sectionUnread > 0 ? ` (${sectionUnread} unread)` : ""}
                   </TooltipContent>
                 </Tooltip>
               ) : (
