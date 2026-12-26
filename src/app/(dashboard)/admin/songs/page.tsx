@@ -20,18 +20,33 @@ import { cn } from "@/lib/utils";
 export default function AdminSongs() {
   const { confirm, ConfirmDialog } = useConfirmDialog();
   const { openDrawer } = useSongDrawer();
-  const { setCurrentSong, setIsPlaying } = useMusicPlayer();
+  const { playSong } = useMusicPlayer();
   const [songs, setSongs] = useState<SongItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState<"ALL" | "PENDING" | "APPROVED" | "REJECTED">("ALL");
   const [search, setSearch] = useState("");
+  const [searchReady, setSearchReady] = useState(false);
 
-  const fetchSongs = useCallback(async () => {
+  useEffect(() => {
+    if (typeof window !== "undefined") {
+      const q = new URLSearchParams(window.location.search).get("q") || "";
+      if (q) setSearch(q);
+      const onGlobalSearch = (ev: Event) => {
+        setSearch(String((ev as CustomEvent).detail || ""));
+      };
+      window.addEventListener("sublime:search", onGlobalSearch);
+      setSearchReady(true);
+      return () => window.removeEventListener("sublime:search", onGlobalSearch);
+    }
+    setSearchReady(true);
+  }, []);
+
+  const fetchSongs = useCallback(async (q?: string) => {
     setLoading(true);
     setError(null);
     try {
-      const res = await AXIOS_API.SONG.getAllForAdmin();
+      const res = await AXIOS_API.SONG.getAllForAdmin(undefined, q);
       if (res.result?.status && res.data) {
         setSongs(res.data);
       } else {
@@ -45,8 +60,12 @@ export default function AdminSongs() {
   }, []);
 
   useEffect(() => {
-    fetchSongs();
-  }, [fetchSongs]);
+    if (!searchReady) return;
+    const timer = setTimeout(() => {
+      fetchSongs(search);
+    }, 250);
+    return () => clearTimeout(timer);
+  }, [fetchSongs, search, searchReady]);
 
   const handleModerate = async (song: SongItem, status: 1 | 2) => {
     setError(null);
@@ -76,13 +95,10 @@ export default function AdminSongs() {
   };
 
   const filtered = songs.filter((s) => {
-    const matchesSearch =
-      s.name.toLowerCase().includes(search.toLowerCase()) ||
-      s.artistName.toLowerCase().includes(search.toLowerCase());
-    if (activeTab === "PENDING") return matchesSearch && s.status === 0;
-    if (activeTab === "APPROVED") return matchesSearch && s.status === 1;
-    if (activeTab === "REJECTED") return matchesSearch && s.status === 2;
-    return matchesSearch;
+    if (activeTab === "PENDING") return s.status === 0;
+    if (activeTab === "APPROVED") return s.status === 1;
+    if (activeTab === "REJECTED") return s.status === 2;
+    return true;
   });
 
   const formatDuration = (sec: number) =>
@@ -169,20 +185,22 @@ export default function AdminSongs() {
                   <button
                     type="button"
                     onClick={() => {
-                      const playable = {
-                        id: song.id,
-                        title: song.name,
-                        artist: song.artistName,
-                        artists: song.artists,
-                        album: song.albumName || "Single",
-                        duration: song.duration || 180,
-                        audioUrl: song.audio,
-                        coverUrl: song.avatar || "",
-                        genre: song.genreName,
-                        lyrics: song.lyrics,
-                      };
-                      setCurrentSong(playable);
-                      setIsPlaying(true);
+                      const playableList = songs.map((item) => ({
+                        id: item.id,
+                        title: item.name,
+                        artist: item.artistName,
+                        artists: item.artists,
+                        album: item.albumName || "Single",
+                        duration: item.duration || 180,
+                        audioUrl: item.audio,
+                        coverUrl: item.avatar || "",
+                        genre: item.genreName,
+                        lyrics: item.lyrics,
+                      }));
+                      const playable =
+                        playableList.find((item) => item.id === song.id) ||
+                        playableList[0];
+                      playSong(playable, playableList);
                       openDrawer(playable);
                     }}
                     className="w-10 h-10 rounded-[4px] bg-[#282828] overflow-hidden shrink-0 flex items-center justify-center relative group"

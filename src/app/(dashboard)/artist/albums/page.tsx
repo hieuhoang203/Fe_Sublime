@@ -27,13 +27,28 @@ export default function ArtistAlbums() {
   const [showAlbumForm, setShowAlbumForm] = useState(false);
   const [editingAlbum, setEditingAlbum] = useState<AlbumItem | null>(null);
   const [searchTerm, setSearchTerm] = useState("");
+  const [searchReady, setSearchReady] = useState(false);
   const [filterStatus, setFilterStatus] = useState<string>("all");
 
-  const fetchAlbums = useCallback(async () => {
+  useEffect(() => {
+    if (typeof window !== "undefined") {
+      const q = new URLSearchParams(window.location.search).get("q") || "";
+      if (q) setSearchTerm(q);
+      const onGlobalSearch = (ev: Event) => {
+        setSearchTerm(String((ev as CustomEvent).detail || ""));
+      };
+      window.addEventListener("sublime:search", onGlobalSearch);
+      setSearchReady(true);
+      return () => window.removeEventListener("sublime:search", onGlobalSearch);
+    }
+    setSearchReady(true);
+  }, []);
+
+  const fetchAlbums = useCallback(async (q?: string) => {
     setLoading(true);
     setError(null);
     try {
-      const res = await AXIOS_API.ALBUM.getMyAlbums();
+      const res = await AXIOS_API.ALBUM.getMyAlbums(q);
       if (res.result?.status && res.data) {
         setAlbums(res.data);
       } else {
@@ -47,18 +62,15 @@ export default function ArtistAlbums() {
   }, []);
 
   useEffect(() => {
-    fetchAlbums();
-  }, [fetchAlbums]);
+    if (!searchReady) return;
+    const timer = setTimeout(() => {
+      fetchAlbums(searchTerm);
+    }, 250);
+    return () => clearTimeout(timer);
+  }, [fetchAlbums, searchTerm, searchReady]);
 
   const filteredAlbums = albums.filter((album) => {
-    const q = searchTerm.toLowerCase();
-    const matchesSearch =
-      album.title.toLowerCase().includes(q) ||
-      (album.genre || "").toLowerCase().includes(q) ||
-      (album.description || "").toLowerCase().includes(q);
-    const matchesFilter =
-      filterStatus === "all" || album.status === filterStatus;
-    return matchesSearch && matchesFilter;
+    return filterStatus === "all" || album.status === filterStatus;
   });
 
   const handleAddAlbum = () => {

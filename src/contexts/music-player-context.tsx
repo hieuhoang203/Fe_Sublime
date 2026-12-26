@@ -124,6 +124,7 @@ export function MusicPlayerProvider({
 
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const studioRef = useRef<AudioStudioEngine | null>(null);
+  const onEndedRef = useRef<() => void>(() => {});
 
   // Initialize HTML5 Audio element + Web Audio Studio Engine once on client
   useEffect(() => {
@@ -141,7 +142,7 @@ export function MusicPlayerProvider({
       }
     };
     const onEnded = () => {
-      setIsPlaying(false);
+      onEndedRef.current();
     };
 
     audio.addEventListener("timeupdate", onTimeUpdate);
@@ -174,10 +175,29 @@ export function MusicPlayerProvider({
     }
   }, []);
 
+  const replayCurrentTrack = useCallback(() => {
+    const audio = audioRef.current;
+    if (!audio || !audio.src) {
+      setIsPlaying(false);
+      return;
+    }
+    audio.currentTime = 0;
+    setCurrentTime(0);
+    setIsPlaying(true);
+    audio.play().catch(() => {});
+    if (currentSong?.id) {
+      AXIOS_API.INTERACTION.recordPlay(currentSong.id).catch(() => {});
+    }
+  }, [currentSong?.id]);
+
   const playSong = useCallback(
     (song: Song, list?: Song[]) => {
       if (list && list.length > 0) {
         setQueue(list);
+      } else {
+        setQueue((prev) =>
+          prev.some((s) => s.id === song.id) ? prev : [song]
+        );
       }
       if (currentSong?.id === song.id) {
         setIsPlaying((p) => !p);
@@ -298,37 +318,123 @@ export function MusicPlayerProvider({
     setIsPlaying((prev) => !prev);
   }, []);
 
+  const advanceTrack = useCallback(
+    (autoAdvance: boolean) => {
+      // Repeat single track when track finishes naturally
+      if (autoAdvance && repeatMode === "one") {
+        replayCurrentTrack();
+        return;
+      }
+
+      if (queue.length === 0) {
+        if (autoAdvance) setIsPlaying(false);
+        return;
+      }
+
+      const currentIndex = currentSong
+        ? queue.findIndex((song) => song.id === currentSong.id)
+        : -1;
+
+      const playableIndices: number[] = [];
+      queue.forEach((s, idx) => {
+        if (s.audioUrl) playableIndices.push(idx);
+      });
+
+      if (playableIndices.length === 0) {
+        if (autoAdvance) setIsPlaying(false);
+        return;
+      }
+
+      if (isShuffled) {
+        const candidates = playableIndices.filter((idx) => idx !== currentIndex);
+        if (candidates.length > 0) {
+          const nextIdx =
+            candidates[Math.floor(Math.random() * candidates.length)];
+          setCurrentSong(queue[nextIdx]);
+          setIsPlaying(true);
+          return;
+        }
+        if (repeatMode === "all") {
+          replayCurrentTrack();
+        } else if (autoAdvance) {
+          setIsPlaying(false);
+        }
+        return;
+      }
+
+      // Sequential playback: pick next playable track after currentIndex
+      const nextPlayable = playableIndices.find((idx) => idx > currentIndex);
+      if (nextPlayable !== undefined) {
+        setCurrentSong(queue[nextPlayable]);
+        setIsPlaying(true);
+        return;
+      }
+
+      // Reached the end of the queue
+      if (repeatMode === "all") {
+        const firstIdx = playableIndices[0];
+        if (firstIdx === currentIndex) {
+          replayCurrentTrack();
+        } else {
+          setCurrentSong(queue[firstIdx]);
+          setIsPlaying(true);
+        }
+      } else {
+        setIsPlaying(false);
+      }
+    },
+    [queue, currentSong, isShuffled, repeatMode, setCurrentSong, replayCurrentTrack]
+  );
+
+  // Keep the HTMLAudioElement 'ended' listener synced with latest queue / repeat / shuffle state
+  useEffect(() => {
+    onEndedRef.current = () => {
+      advanceTrack(true);
+    };
+  }, [advanceTrack]);
+
   const skipNext = useCallback(() => {
-    if (queue.length === 0) return;
-    const currentIndex = currentSong
-      ? queue.findIndex((song) => song.id === currentSong.id)
-      : -1;
-    let nextIndex = isShuffled
-      ? Math.floor(Math.random() * queue.length)
-      : currentIndex + 1;
-    if (nextIndex >= queue.length) {
-      nextIndex = repeatMode === "all" ? 0 : currentIndex;
-    }
-    if (nextIndex >= 0 && nextIndex < queue.length) {
-      setCurrentSong(queue[nextIndex]);
-      setIsPlaying(true);
-    }
-  }, [queue, currentSong, isShuffled, repeatMode, setCurrentSong]);
+    advanceTrack(false);
+  }, [advanceTrack]);
 
   const skipPrevious = useCallback(() => {
+    const audio = audioRef.current;
+    if (audio && audio.currentTime > 3) {
+      audio.currentTime = 0;
+      setCurrentTime(0);
+      return;
+    }
+
     if (queue.length === 0) return;
     const currentIndex = currentSong
       ? queue.findIndex((song) => song.id === currentSong.id)
       : -1;
-    let prevIndex = currentIndex - 1;
-    if (prevIndex < 0) {
-      prevIndex = repeatMode === "all" ? queue.length - 1 : 0;
-    }
-    if (prevIndex >= 0 && prevIndex < queue.length) {
-      setCurrentSong(queue[prevIndex]);
+
+    const playableIndices: number[] = [];
+    queue.forEach((s, idx) => {
+      if (s.audioUrl) playableIndices.push(idx);
+    });
+    if (playableIndices.length === 0) return;
+
+    const prevPlayable = [...playableIndices]
+      .reverse()
+      .find((idx) => idx < currentIndex);
+
+    if (prevPlayable !== undefined) {
+      setCurrentSong(queue[prevPlayable]);
       setIsPlaying(true);
+    } else if (repeatMode === "all") {
+      const lastIdx = playableIndices[playableIndices.length - 1];
+      if (lastIdx === currentIndex) {
+        replayCurrentTrack();
+      } else {
+        setCurrentSong(queue[lastIdx]);
+        setIsPlaying(true);
+      }
+    } else {
+      replayCurrentTrack();
     }
-  }, [queue, currentSong, repeatMode, setCurrentSong]);
+  }, [queue, currentSong, repeatMode, setCurrentSong, replayCurrentTrack]);
 
   const seekTo = useCallback((position: number) => {
     setCurrentTime(position);

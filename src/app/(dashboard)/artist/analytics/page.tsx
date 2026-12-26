@@ -259,20 +259,22 @@ export default function ArtistAnalytics() {
             </div>
           ) : (
             <div className="space-y-2">
-              {data.topSongs.map((song, idx) => (
+              {data.topSongs.map((song, idx) => {
+                const topPlayableList = data.topSongs.map((s) => ({
+                  id: s.id,
+                  title: s.title,
+                  artist: "You",
+                  album: "Catalog",
+                  duration: s.duration || 0,
+                  audioUrl: s.audioUrl,
+                  coverUrl: s.avatar || "",
+                }));
+                const playable = topPlayableList[idx];
+                return (
                 <div
                   key={song.id}
                   onClick={() => {
-                    const playable = {
-                      id: song.id,
-                      title: song.title,
-                      artist: "You",
-                      album: "Catalog",
-                      duration: song.duration || 0,
-                      audioUrl: song.audioUrl,
-                      coverUrl: song.avatar || "",
-                    };
-                    playSong(playable);
+                    playSong(playable, topPlayableList);
                     openDrawer(playable);
                   }}
                   className="flex items-center justify-between gap-3 p-3 rounded-lg bg-white/[0.03] hover:bg-white/[0.08] transition-colors cursor-pointer"
@@ -317,7 +319,8 @@ export default function ArtistAnalytics() {
                     </div>
                   </div>
                 </div>
-              ))}
+                );
+              })}
             </div>
           )}
         </div>

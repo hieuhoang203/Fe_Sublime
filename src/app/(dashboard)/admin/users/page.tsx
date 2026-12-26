@@ -32,15 +32,30 @@ export default function AdminUsers() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [search, setSearch] = useState("");
+  const [searchReady, setSearchReady] = useState(false);
   const [roleFilter, setRoleFilter] = useState<string>("ALL");
   const [selectedUser, setSelectedUser] = useState<AuthUser | null>(null);
   const [brokenAvatars, setBrokenAvatars] = useState<Record<string, boolean>>({});
 
-  const fetchUsers = useCallback(async () => {
+  useEffect(() => {
+    if (typeof window !== "undefined") {
+      const q = new URLSearchParams(window.location.search).get("q") || "";
+      if (q) setSearch(q);
+      const onGlobalSearch = (ev: Event) => {
+        setSearch(String((ev as CustomEvent).detail || ""));
+      };
+      window.addEventListener("sublime:search", onGlobalSearch);
+      setSearchReady(true);
+      return () => window.removeEventListener("sublime:search", onGlobalSearch);
+    }
+    setSearchReady(true);
+  }, []);
+
+  const fetchUsers = useCallback(async (q?: string) => {
     setLoading(true);
     setError(null);
     try {
-      const res = await AXIOS_API.ADMIN_USER.getAll();
+      const res = await AXIOS_API.ADMIN_USER.getAll({ q });
       if (res.result?.status && res.data) {
         setUsers(res.data);
       } else {
@@ -54,8 +69,12 @@ export default function AdminUsers() {
   }, []);
 
   useEffect(() => {
-    fetchUsers();
-  }, [fetchUsers]);
+    if (!searchReady) return;
+    const timer = setTimeout(() => {
+      fetchUsers(search);
+    }, 250);
+    return () => clearTimeout(timer);
+  }, [fetchUsers, search, searchReady]);
 
   const handleStatusChange = async (user: AuthUser, newStatus: 0 | 1 | 2) => {
     setError(null);
@@ -91,12 +110,7 @@ export default function AdminUsers() {
   };
 
   const filtered = users.filter((u) => {
-    const fullName = `${u.firstName} ${u.lastName} ${u.stageName || ""}`.toLowerCase();
-    const matchesSearch =
-      fullName.includes(search.toLowerCase()) ||
-      u.email.toLowerCase().includes(search.toLowerCase());
-    const matchesRole = roleFilter === "ALL" || u.role === roleFilter;
-    return matchesSearch && matchesRole;
+    return roleFilter === "ALL" || u.role === roleFilter;
   });
 
   const statusBadge = (status: number) => {

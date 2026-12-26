@@ -24,6 +24,21 @@ export default function AdminGenres() {
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [searchTerm, setSearchTerm] = useState("");
+  const [searchReady, setSearchReady] = useState(false);
+
+  useEffect(() => {
+    if (typeof window !== "undefined") {
+      const q = new URLSearchParams(window.location.search).get("q") || "";
+      if (q) setSearchTerm(q);
+      const onGlobalSearch = (ev: Event) => {
+        setSearchTerm(String((ev as CustomEvent).detail || ""));
+      };
+      window.addEventListener("sublime:search", onGlobalSearch);
+      setSearchReady(true);
+      return () => window.removeEventListener("sublime:search", onGlobalSearch);
+    }
+    setSearchReady(true);
+  }, []);
 
   // Modal state
   const [showModal, setShowModal] = useState(false);
@@ -32,11 +47,11 @@ export default function AdminGenres() {
   const [color, setColor] = useState("#1db954");
   const [description, setDescription] = useState("");
 
-  const fetchGenres = useCallback(async () => {
+  const fetchGenres = useCallback(async (q?: string) => {
     setLoading(true);
     setError(null);
     try {
-      const res = await AXIOS_API.GENRE.getAll();
+      const res = await AXIOS_API.GENRE.getAll(q);
       if (res.result?.status && res.data) {
         setGenres(res.data);
       } else {
@@ -50,8 +65,12 @@ export default function AdminGenres() {
   }, []);
 
   useEffect(() => {
-    fetchGenres();
-  }, [fetchGenres]);
+    if (!searchReady) return;
+    const timer = setTimeout(() => {
+      fetchGenres(searchTerm);
+    }, 250);
+    return () => clearTimeout(timer);
+  }, [fetchGenres, searchTerm, searchReady]);
 
   const openCreateModal = () => {
     setEditingGenre(null);
@@ -90,7 +109,7 @@ export default function AdminGenres() {
         return;
       }
       setShowModal(false);
-      await fetchGenres();
+      await fetchGenres(searchTerm);
     } catch {
       setError("Failed to save genre.");
     } finally {
@@ -115,11 +134,7 @@ export default function AdminGenres() {
     });
   };
 
-  const filtered = genres.filter(
-    (g) =>
-      g.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      (g.description || "").toLowerCase().includes(searchTerm.toLowerCase())
-  );
+  const filtered = genres;
 
   return (
     <div className="px-6 py-6 space-y-6">

@@ -36,7 +36,7 @@ export default function UserPlaylists() {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const fetchPlaylists = useCallback(async () => {
+  const fetchPlaylists = useCallback(async (q?: string) => {
     if (!isAuthenticated) {
       setPlaylists([]);
       setLoading(false);
@@ -45,7 +45,7 @@ export default function UserPlaylists() {
     setLoading(true);
     setError(null);
     try {
-      const res = await AXIOS_API.PLAYLIST.getMyPlaylists();
+      const res = await AXIOS_API.PLAYLIST.getMyPlaylists(q);
       if (res.result?.status && res.data) {
         setPlaylists(res.data);
       } else {
@@ -59,20 +59,17 @@ export default function UserPlaylists() {
   }, [isAuthenticated]);
 
   useEffect(() => {
-    fetchPlaylists();
-  }, [fetchPlaylists]);
+    const timer = setTimeout(() => {
+      fetchPlaylists(searchTerm);
+    }, 250);
+    return () => clearTimeout(timer);
+  }, [fetchPlaylists, searchTerm]);
 
   const filteredPlaylists = playlists.filter((playlist) => {
-    const matchesSearch =
-      playlist.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      (playlist.description || "")
-        .toLowerCase()
-        .includes(searchTerm.toLowerCase());
-    if (filterType === "public") return matchesSearch && playlist.isPublic;
-    if (filterType === "private") return matchesSearch && !playlist.isPublic;
-    if (filterType === "collaborative")
-      return matchesSearch && playlist.isCollaborative;
-    return matchesSearch;
+    if (filterType === "public") return playlist.isPublic;
+    if (filterType === "private") return !playlist.isPublic;
+    if (filterType === "collaborative") return playlist.isCollaborative;
+    return true;
   });
 
   const handleDeletePlaylist = async (playlist: PlaylistItem) => {

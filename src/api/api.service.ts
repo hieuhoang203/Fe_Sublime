@@ -287,8 +287,9 @@ const MEDIA = {
 };
 
 const GENRE = {
-  getAll: async () => {
-    const res = await axiosHelper().get<ApiResponse<GenreItem[]>>("/api/genres");
+  getAll: async (q?: string) => {
+    const qs = q?.trim() ? `?q=${encodeURIComponent(q.trim())}` : "";
+    const res = await axiosHelper().get<ApiResponse<GenreItem[]>>(`/api/genres${qs}`);
     return res.data;
   },
   get: async (id: string) => {
@@ -318,10 +319,11 @@ const GENRE = {
 };
 
 const ADMIN_USER = {
-  getAll: async (params?: { role?: string; status?: number }) => {
+  getAll: async (params?: { role?: string; status?: number; q?: string }) => {
     const query = new URLSearchParams();
     if (params?.role) query.set("role", params.role);
     if (params?.status !== undefined) query.set("status", String(params.status));
+    if (params?.q?.trim()) query.set("q", params.q.trim());
     const qs = query.toString() ? `?${query.toString()}` : "";
     const res = await axiosHelper().get<ApiResponse<AuthUser[]>>(
       `/api/admin/users${qs}`
@@ -349,8 +351,9 @@ const ADMIN_USER = {
 };
 
 const SONG = {
-  getPublicApproved: async () => {
-    const res = await axiosHelper().get<ApiResponse<SongItem[]>>("/api/songs");
+  getPublicApproved: async (q?: string) => {
+    const qs = q?.trim() ? `?q=${encodeURIComponent(q.trim())}` : "";
+    const res = await axiosHelper().get<ApiResponse<SongItem[]>>(`/api/songs${qs}`);
     return res.data;
   },
   createByArtist: async (data: CreateSongPayload) => {
@@ -360,9 +363,10 @@ const SONG = {
     );
     return res.data;
   },
-  getMySongs: async () => {
+  getMySongs: async (q?: string) => {
+    const qs = q?.trim() ? `?q=${encodeURIComponent(q.trim())}` : "";
     const res = await axiosHelper().get<ApiResponse<SongItem[]>>(
-      "/api/artist/songs/my"
+      `/api/artist/songs/my${qs}`
     );
     return res.data;
   },
@@ -379,8 +383,11 @@ const SONG = {
     );
     return res.data;
   },
-  getAllForAdmin: async (status?: number) => {
-    const qs = status !== undefined ? `?status=${status}` : "";
+  getAllForAdmin: async (status?: number, q?: string) => {
+    const params = new URLSearchParams();
+    if (status !== undefined) params.set("status", String(status));
+    if (q?.trim()) params.set("q", q.trim());
+    const qs = params.toString() ? `?${params.toString()}` : "";
     const res = await axiosHelper().get<ApiResponse<SongItem[]>>(
       `/api/admin/songs${qs}`
     );
@@ -589,6 +596,29 @@ export interface ArtistAnalyticsPayload {
   genreBreakdown: Record<string, number>;
 }
 
+export interface SearchAllPayload {
+  songs: SongItem[];
+  artists: ArtistDirectoryItem[];
+  albums: Array<{
+    id: string;
+    title: string;
+    artistId?: string | null;
+    artist: string;
+    coverImage?: string | null;
+    releaseDate?: string | null;
+    totalTracks: number;
+  }>;
+  playlists: Array<{
+    id: string;
+    name: string;
+    description?: string;
+    coverImage?: string | null;
+    owner: string;
+    songCount: number;
+  }>;
+  genres: GenreItem[];
+}
+
 const INTERACTION = {
   toggleLike: async (songId: string) => {
     const res = await axiosHelper().post<ApiResponse<{ songId: string; liked: boolean }>>(
@@ -596,8 +626,9 @@ const INTERACTION = {
     );
     return res.data;
   },
-  getLikedSongs: async () => {
-    const res = await axiosHelper().get<ApiResponse<SongItem[]>>("/api/user/liked-songs");
+  getLikedSongs: async (q?: string) => {
+    const qs = q?.trim() ? `?q=${encodeURIComponent(q.trim())}` : "";
+    const res = await axiosHelper().get<ApiResponse<SongItem[]>>(`/api/user/liked-songs${qs}`);
     return res.data;
   },
   toggleFollow: async (artistId: string) => {
@@ -625,10 +656,18 @@ const INTERACTION = {
     );
     return res.data;
   },
-  search: async (q: string) => {
-    const res = await axiosHelper().get<ApiResponse<{ songs: SongItem[]; artists: any[]; genres: GenreItem[] }>>(
-      `/api/search?q=${encodeURIComponent(q)}`
+  search: async (q: string, saveHistory = false) => {
+    const res = await axiosHelper().get<ApiResponse<SearchAllPayload>>(
+      `/api/search?q=${encodeURIComponent(q)}&saveHistory=${saveHistory}`
     );
+    return res.data;
+  },
+  getRecentSearches: async () => {
+    const res = await axiosHelper().get<ApiResponse<string[]>>("/api/search/recent");
+    return res.data;
+  },
+  clearRecentSearches: async () => {
+    const res = await axiosHelper().delete<ApiResponse<{ cleared: boolean }>>("/api/search/recent");
     return res.data;
   },
   moodPlaylist: async (prompt: string) => {
@@ -723,13 +762,22 @@ const ADMIN_EMAIL = {
 
 const USER = ADMIN_USER;
 
+export interface AlbumDetailPayload extends AlbumItem {
+  songs: Array<SongItem & { playCount?: number; isLiked?: boolean }>;
+}
+
 const ALBUM = {
   getPublic: async () => {
     const res = await axiosHelper().get<ApiResponse<AlbumItem[]>>("/api/albums");
     return res.data;
   },
-  getMyAlbums: async () => {
-    const res = await axiosHelper().get<ApiResponse<AlbumItem[]>>("/api/artist/albums/my");
+  getDetail: async (id: string) => {
+    const res = await axiosHelper().get<ApiResponse<AlbumDetailPayload>>(`/api/albums/${id}`);
+    return res.data;
+  },
+  getMyAlbums: async (q?: string) => {
+    const qs = q?.trim() ? `?q=${encodeURIComponent(q.trim())}` : "";
+    const res = await axiosHelper().get<ApiResponse<AlbumItem[]>>(`/api/artist/albums/my${qs}`);
     return res.data;
   },
   createByArtist: async (data: AlbumPayload) => {
@@ -744,8 +792,9 @@ const ALBUM = {
     const res = await axiosHelper().delete<ApiResponse<string>>(`/api/artist/albums/${id}`);
     return res.data;
   },
-  getAllForAdmin: async () => {
-    const res = await axiosHelper().get<ApiResponse<AlbumItem[]>>("/api/admin/albums");
+  getAllForAdmin: async (q?: string) => {
+    const qs = q?.trim() ? `?q=${encodeURIComponent(q.trim())}` : "";
+    const res = await axiosHelper().get<ApiResponse<AlbumItem[]>>(`/api/admin/albums${qs}`);
     return res.data;
   },
   createByAdmin: async (data: AlbumPayload) => {
@@ -789,8 +838,9 @@ const ARTIST = {
 };
 
 const PLAYLIST = {
-  getMyPlaylists: async () => {
-    const res = await axiosHelper().get<ApiResponse<PlaylistItem[]>>("/api/user/playlists");
+  getMyPlaylists: async (q?: string) => {
+    const qs = q?.trim() ? `?q=${encodeURIComponent(q.trim())}` : "";
+    const res = await axiosHelper().get<ApiResponse<PlaylistItem[]>>(`/api/user/playlists${qs}`);
     return res.data;
   },
   getDetail: async (id: string) => {

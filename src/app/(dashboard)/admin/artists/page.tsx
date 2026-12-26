@@ -21,15 +21,30 @@ export default function AdminArtists() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [search, setSearch] = useState("");
+  const [searchReady, setSearchReady] = useState(false);
   const [statusFilter, setStatusFilter] = useState<"ALL" | "PENDING" | "ACTIVE" | "INACTIVE">("ALL");
   const [selectedArtist, setSelectedArtist] = useState<AuthUser | null>(null);
   const [brokenAvatars, setBrokenAvatars] = useState<Record<string, boolean>>({});
 
-  const fetchArtists = useCallback(async () => {
+  useEffect(() => {
+    if (typeof window !== "undefined") {
+      const q = new URLSearchParams(window.location.search).get("q") || "";
+      if (q) setSearch(q);
+      const onGlobalSearch = (ev: Event) => {
+        setSearch(String((ev as CustomEvent).detail || ""));
+      };
+      window.addEventListener("sublime:search", onGlobalSearch);
+      setSearchReady(true);
+      return () => window.removeEventListener("sublime:search", onGlobalSearch);
+    }
+    setSearchReady(true);
+  }, []);
+
+  const fetchArtists = useCallback(async (q?: string) => {
     setLoading(true);
     setError(null);
     try {
-      const res = await AXIOS_API.ADMIN_USER.getAll({ role: "ARTIST" });
+      const res = await AXIOS_API.ADMIN_USER.getAll({ role: "ARTIST", q });
       if (res.result?.status && res.data) {
         setArtists(res.data);
       } else {
@@ -43,8 +58,12 @@ export default function AdminArtists() {
   }, []);
 
   useEffect(() => {
-    fetchArtists();
-  }, [fetchArtists]);
+    if (!searchReady) return;
+    const timer = setTimeout(() => {
+      fetchArtists(search);
+    }, 250);
+    return () => clearTimeout(timer);
+  }, [fetchArtists, search, searchReady]);
 
   const handleUpdateStatus = async (artist: AuthUser, status: 1 | 2) => {
     setError(null);
@@ -60,12 +79,10 @@ export default function AdminArtists() {
   };
 
   const filtered = artists.filter((a) => {
-    const label = `${a.stageName || ""} ${a.firstName} ${a.lastName} ${a.email}`.toLowerCase();
-    const matchesSearch = label.includes(search.toLowerCase());
-    if (statusFilter === "PENDING") return matchesSearch && a.status === 0;
-    if (statusFilter === "ACTIVE") return matchesSearch && a.status === 1;
-    if (statusFilter === "INACTIVE") return matchesSearch && a.status === 2;
-    return matchesSearch;
+    if (statusFilter === "PENDING") return a.status === 0;
+    if (statusFilter === "ACTIVE") return a.status === 1;
+    if (statusFilter === "INACTIVE") return a.status === 2;
+    return true;
   });
 
   const pendingCount = artists.filter((a) => a.status === 0).length;

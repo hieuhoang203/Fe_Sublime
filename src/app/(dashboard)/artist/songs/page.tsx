@@ -37,7 +37,7 @@ import { cn } from "@/lib/utils";
 export default function ArtistSongs() {
   const { confirm, ConfirmDialog } = useConfirmDialog();
   const { openDrawer } = useSongDrawer();
-  const { setCurrentSong, setIsPlaying } = useMusicPlayer();
+  const { playSong } = useMusicPlayer();
   const [songs, setSongs] = useState<SongItem[]>([]);
   const [invites, setInvites] = useState<CollaborationInviteItem[]>([]);
   const [respondingSongId, setRespondingSongId] = useState<string | null>(null);
@@ -46,6 +46,21 @@ export default function ArtistSongs() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [search, setSearch] = useState("");
+  const [searchReady, setSearchReady] = useState(false);
+
+  useEffect(() => {
+    if (typeof window !== "undefined") {
+      const q = new URLSearchParams(window.location.search).get("q") || "";
+      if (q) setSearch(q);
+      const onGlobalSearch = (ev: Event) => {
+        setSearch(String((ev as CustomEvent).detail || ""));
+      };
+      window.addEventListener("sublime:search", onGlobalSearch);
+      setSearchReady(true);
+      return () => window.removeEventListener("sublime:search", onGlobalSearch);
+    }
+    setSearchReady(true);
+  }, []);
 
   // Edit Pending Track Modal state
   const [editingSong, setEditingSong] = useState<SongItem | null>(null);
@@ -63,12 +78,12 @@ export default function ArtistSongs() {
   const [savingEdit, setSavingEdit] = useState(false);
   const [editError, setEditError] = useState<string | null>(null);
 
-  const fetchMySongs = useCallback(async () => {
+  const fetchMySongs = useCallback(async (q?: string) => {
     setLoading(true);
     setError(null);
     try {
       const [songsRes, invitesRes] = await Promise.all([
-        AXIOS_API.SONG.getMySongs(),
+        AXIOS_API.SONG.getMySongs(q),
         AXIOS_API.SONG.getPendingCollaborations().catch(() => null),
       ]);
       if (songsRes.result?.status && songsRes.data) {
@@ -122,7 +137,14 @@ export default function ArtistSongs() {
   };
 
   useEffect(() => {
-    fetchMySongs();
+    if (!searchReady) return;
+    const timer = setTimeout(() => {
+      fetchMySongs(search);
+    }, 250);
+    return () => clearTimeout(timer);
+  }, [fetchMySongs, search, searchReady]);
+
+  useEffect(() => {
     AXIOS_API.GENRE.getAll()
       .then((res) => {
         if (res.result?.status && res.data) {
@@ -137,7 +159,7 @@ export default function ArtistSongs() {
         }
       })
       .catch(() => {});
-  }, [fetchMySongs]);
+  }, []);
 
   const openEditModal = (song: SongItem) => {
     setEditingSong(song);
@@ -251,9 +273,7 @@ export default function ArtistSongs() {
     });
   };
 
-  const filtered = songs.filter((s) =>
-    s.name.toLowerCase().includes(search.toLowerCase())
-  );
+  const filtered = songs;
 
   const formatDuration = (sec: number) =>
     `${Math.floor((sec || 0) / 60)}:${((sec || 0) % 60).toString().padStart(2, "0")}`;
@@ -326,8 +346,7 @@ export default function ArtistSongs() {
                         audioUrl: inv.audio,
                         coverUrl: inv.songAvatar || "",
                       };
-                      setCurrentSong(playable);
-                      setIsPlaying(true);
+                      playSong(playable);
                       openDrawer(playable);
                     }}
                     className="w-11 h-11 rounded bg-[#282828] overflow-hidden shrink-0 flex items-center justify-center relative group"
@@ -427,20 +446,22 @@ export default function ArtistSongs() {
                   <button
                     type="button"
                     onClick={() => {
-                      const playable = {
-                        id: song.id,
-                        title: song.name,
-                        artist: song.artistName,
-                        artists: song.artists,
-                        album: song.albumName || "Single",
-                        duration: song.duration || 180,
-                        audioUrl: song.audio,
-                        coverUrl: song.avatar || "",
-                        genre: song.genreName,
-                        lyrics: song.lyrics,
-                      };
-                      setCurrentSong(playable);
-                      setIsPlaying(true);
+                      const playableList = filteredSongs.map((item) => ({
+                        id: item.id,
+                        title: item.name,
+                        artist: item.artistName,
+                        artists: item.artists,
+                        album: item.albumName || "Single",
+                        duration: item.duration || 180,
+                        audioUrl: item.audio,
+                        coverUrl: item.avatar || "",
+                        genre: item.genreName,
+                        lyrics: item.lyrics,
+                      }));
+                      const playable =
+                        playableList.find((item) => item.id === song.id) ||
+                        playableList[0];
+                      playSong(playable, playableList);
                       openDrawer(playable);
                     }}
                     className="w-10 h-10 rounded-[4px] bg-[#282828] overflow-hidden shrink-0 flex items-center justify-center relative group"

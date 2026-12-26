@@ -369,11 +369,12 @@ export default function ArtistDetailPage() {
             </h2>
             <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
               {artist.albums.map((alb) => (
-                <div
+                <Link
                   key={alb.id}
-                  className="spotify-media-card flex flex-col"
+                  href={`/user/album/${alb.id}`}
+                  className="group spotify-media-card flex flex-col"
                 >
-                  <div className="aspect-square w-full mb-3 rounded-md overflow-hidden bg-[#282828] flex items-center justify-center shadow-lg">
+                  <div className="relative aspect-square w-full mb-3 rounded-md overflow-hidden bg-[#282828] flex items-center justify-center shadow-lg">
                     {alb.coverImage ? (
                       <img
                         src={alb.coverImage}
@@ -383,8 +384,11 @@ export default function ArtistDetailPage() {
                     ) : (
                       <Disc3 className="h-12 w-12 text-[#b3b3b3]" />
                     )}
+                    <span className="spotify-play-fab absolute bottom-2 right-2 opacity-0 translate-y-2 group-hover:opacity-100 group-hover:translate-y-0">
+                      <Play className="h-5 w-5 fill-current ml-0.5" />
+                    </span>
                   </div>
-                  <h3 className="text-sm font-bold text-white truncate">
+                  <h3 className="text-sm font-bold text-white truncate group-hover:underline">
                     {alb.title}
                   </h3>
                   <p className="text-xs text-[#b3b3b3] mt-0.5 truncate">
@@ -392,7 +396,7 @@ export default function ArtistDetailPage() {
                     {alb.totalTracks}{" "}
                     {alb.totalTracks === 1 ? "track" : "tracks"}
                   </p>
-                </div>
+                </Link>
               ))}
             </div>
           </section>

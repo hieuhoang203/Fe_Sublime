@@ -35,7 +35,7 @@ export default function LikedSongs() {
   const [loading, setLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState("");
 
-  const fetchLiked = useCallback(async () => {
+  const fetchLiked = useCallback(async (q?: string) => {
     if (!isAuthenticated) {
       setLikedSongs([]);
       setLoading(false);
@@ -43,7 +43,7 @@ export default function LikedSongs() {
     }
     setLoading(true);
     try {
-      const res = await AXIOS_API.INTERACTION.getLikedSongs();
+      const res = await AXIOS_API.INTERACTION.getLikedSongs(q);
       if (res.result?.status && res.data) {
         setLikedSongs(res.data.map(mapSong));
       }
@@ -53,8 +53,11 @@ export default function LikedSongs() {
   }, [isAuthenticated]);
 
   useEffect(() => {
-    fetchLiked();
-  }, [fetchLiked]);
+    const timer = setTimeout(() => {
+      fetchLiked(searchTerm);
+    }, 250);
+    return () => clearTimeout(timer);
+  }, [fetchLiked, searchTerm]);
 
   const handleUnlike = async (e: React.MouseEvent, songId: string) => {
     e.stopPropagation();
@@ -62,11 +65,7 @@ export default function LikedSongs() {
     await toggleSongLike(songId);
   };
 
-  const filtered = likedSongs.filter(
-    (s) =>
-      s.title.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      s.artist.toLowerCase().includes(searchTerm.toLowerCase())
-  );
+  const filtered = likedSongs;
 
   return (
     <div className="min-h-full bg-[#121212]">

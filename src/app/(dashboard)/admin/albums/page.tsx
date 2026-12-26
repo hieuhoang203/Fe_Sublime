@@ -28,15 +28,30 @@ export default function AdminAlbums() {
   const [albumFormOpen, setAlbumFormOpen] = useState(false);
   const [editingAlbum, setEditingAlbum] = useState<AlbumItem | null>(null);
   const [searchQuery, setSearchQuery] = useState("");
+  const [searchReady, setSearchReady] = useState(false);
   const [statusFilter, setStatusFilter] = useState<
     "all" | "draft" | "published" | "archived"
   >("all");
 
-  const fetchAlbums = useCallback(async () => {
+  useEffect(() => {
+    if (typeof window !== "undefined") {
+      const q = new URLSearchParams(window.location.search).get("q") || "";
+      if (q) setSearchQuery(q);
+      const onGlobalSearch = (ev: Event) => {
+        setSearchQuery(String((ev as CustomEvent).detail || ""));
+      };
+      window.addEventListener("sublime:search", onGlobalSearch);
+      setSearchReady(true);
+      return () => window.removeEventListener("sublime:search", onGlobalSearch);
+    }
+    setSearchReady(true);
+  }, []);
+
+  const fetchAlbums = useCallback(async (q?: string) => {
     setLoading(true);
     setError(null);
     try {
-      const res = await AXIOS_API.ALBUM.getAllForAdmin();
+      const res = await AXIOS_API.ALBUM.getAllForAdmin(q);
       if (res.result?.status && res.data) {
         setAlbums(res.data);
       } else {
@@ -50,18 +65,15 @@ export default function AdminAlbums() {
   }, []);
 
   useEffect(() => {
-    fetchAlbums();
-  }, [fetchAlbums]);
+    if (!searchReady) return;
+    const timer = setTimeout(() => {
+      fetchAlbums(searchQuery);
+    }, 250);
+    return () => clearTimeout(timer);
+  }, [fetchAlbums, searchQuery, searchReady]);
 
   const filteredAlbums = albums.filter((album) => {
-    const q = searchQuery.toLowerCase();
-    const matchesSearch =
-      album.title.toLowerCase().includes(q) ||
-      album.artist.toLowerCase().includes(q) ||
-      (album.genre || "").toLowerCase().includes(q);
-    const matchesStatus =
-      statusFilter === "all" || album.status === statusFilter;
-    return matchesSearch && matchesStatus;
+    return statusFilter === "all" || album.status === statusFilter;
   });
 
   const handleAlbumSubmit = async (data: AlbumFormData) => {

@@ -123,22 +123,25 @@ export default function ArtistDashboard() {
           </div>
         ) : (
           <div className="space-y-1">
-            {songs.slice(0, 6).map((song, idx) => (
+            {songs.slice(0, 6).map((song, idx) => {
+              const recentPlayableList = songs.slice(0, 6).map((s) => ({
+                id: s.id,
+                title: s.name,
+                artist: s.artistName,
+                artists: s.artists,
+                album: s.albumName || "Single",
+                duration: s.duration || 0,
+                audioUrl: s.audio,
+                coverUrl: s.avatar || "",
+                genre: s.genreName,
+                lyrics: s.lyrics,
+              }));
+              const playable = recentPlayableList[idx];
+              return (
               <div
                 key={song.id}
                 onClick={() => {
-                  const playable = {
-                    id: song.id,
-                    title: song.name,
-                    artist: song.artistName,
-                    album: song.albumName || "Single",
-                    duration: song.duration || 0,
-                    audioUrl: song.audio,
-                    coverUrl: song.avatar || "",
-                    genre: song.genreName,
-                    lyrics: song.lyrics,
-                  };
-                  playSong(playable);
+                  playSong(playable, recentPlayableList);
                   openDrawer(playable);
                 }}
                 className="flex items-center gap-3.5 px-3 py-2.5 rounded-md hover:bg-white/10 transition-colors cursor-pointer"
@@ -182,7 +185,8 @@ export default function ArtistDashboard() {
                     : "Rejected"}
                 </span>
               </div>
-            ))}
+              );
+            })}
           </div>
         )}
       </section>
