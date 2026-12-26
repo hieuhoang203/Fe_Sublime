@@ -24,10 +24,17 @@ export const SONG_STATUS = {
 
 // File Upload Limits
 export const FILE_LIMITS = {
-  IMAGE_MAX_SIZE: 1000000,
-  AUDIO_MAX_SIZE: 19000000,
+  IMAGE_MAX_SIZE: 10 * 1024 * 1024,
+  AUDIO_MAX_SIZE: Number.POSITIVE_INFINITY,
   ALLOWED_IMAGE_TYPES: ["image/jpeg", "image/png", "image/gif", "image/webp"],
-  ALLOWED_AUDIO_TYPES: ["audio/mpeg", "audio/wav", "audio/ogg"],
+  ALLOWED_AUDIO_TYPES: [
+    "audio/mpeg",
+    "audio/wav",
+    "audio/ogg",
+    "audio/flac",
+    "audio/mp4",
+    "audio/x-m4a",
+  ],
 };
 
 // Pagination

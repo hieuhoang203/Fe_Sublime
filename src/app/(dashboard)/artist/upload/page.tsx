@@ -129,7 +129,7 @@ export default function ArtistUpload() {
   };
 
   return (
-    <div className="px-6 py-6 max-w-4xl mx-auto space-y-6">
+    <div className="px-4 sm:px-6 py-5 sm:py-6 max-w-4xl mx-auto space-y-6">
       <div>
         <span className="text-xs font-bold uppercase tracking-wider text-[#1ed760]">
           Sublime for Artists
@@ -181,7 +181,7 @@ export default function ArtistUpload() {
                 <ImageIcon className="h-8 w-8 text-[#b3b3b3] group-hover:text-[#1ed760] mx-auto mb-2 transition-colors" />
                 <p className="text-xs font-bold text-white">Cover Artwork</p>
                 <p className="text-[11px] text-[#b3b3b3] mt-1">
-                  JPG, PNG, WebP (max 5MB)
+                  JPG, PNG, WebP (max 10MB)
                 </p>
               </div>
             )}
@@ -221,7 +221,7 @@ export default function ArtistUpload() {
                 <p className="text-xs text-[#b3b3b3] mt-0.5">
                   {audioFile
                     ? `${(audioFile.size / (1024 * 1024)).toFixed(2)} MB`
-                    : "MP3, WAV, OGG, FLAC (max 50MB)"}
+                    : "MP3, WAV, OGG, FLAC, M4A (Unlimited size)"}
                 </p>
               </div>
             </label>

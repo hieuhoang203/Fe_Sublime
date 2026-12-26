@@ -327,6 +327,13 @@ const SONG = {
     );
     return res.data;
   },
+  updateByArtist: async (id: string, data: Partial<CreateSongPayload>) => {
+    const res = await axiosHelper().put<ApiResponse<SongItem>>(
+      `/api/artist/songs/${id}`,
+      data
+    );
+    return res.data;
+  },
   deleteByArtist: async (id: string) => {
     const res = await axiosHelper().delete<ApiResponse<string>>(
       `/api/artist/songs/${id}`
