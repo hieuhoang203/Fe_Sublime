@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
 import { AuthProvider } from "@/contexts/auth-context";
+import { NotificationProvider } from "@/contexts/notification-context";
 import { MusicPlayerProvider } from "@/contexts/music-player-context";
 
 const geistSans = Geist({
@@ -80,7 +81,9 @@ export default function RootLayout({
         className={`${geistSans.variable} ${geistMono.variable} antialiased`}
       >
         <AuthProvider>
-          <MusicPlayerProvider>{children}</MusicPlayerProvider>
+          <NotificationProvider>
+            <MusicPlayerProvider>{children}</MusicPlayerProvider>
+          </NotificationProvider>
         </AuthProvider>
       </body>
     </html>

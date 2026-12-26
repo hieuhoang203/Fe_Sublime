@@ -175,6 +175,7 @@ export default function AdminSongs() {
                         artist: song.artistName,
                         album: song.albumName || "Single",
                         duration: song.duration || 180,
+                        audioUrl: song.audio,
                         coverUrl: song.avatar || "",
                         genre: song.genreName,
                         lyrics: song.lyrics,

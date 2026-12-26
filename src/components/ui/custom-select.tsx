@@ -107,8 +107,9 @@ export function CustomSelect({
       {/* Select Trigger */}
       <div
         className={cn(
-          "enhanced-input form-input bg-black border-0 text-white placeholder:text-spotify-text-gray focus:ring-2 focus:ring-spotify-green focus:outline-none w-full cursor-pointer flex items-center justify-between rounded-md",
-          error && "border-red-500 focus:border-red-500",
+          "h-11 w-full px-3.5 rounded-lg bg-[#121212] border border-white/10 hover:border-white/25 text-sm text-white cursor-pointer flex items-center justify-between gap-2 transition-colors duration-150 focus:outline-none focus:border-[#1ed760] focus:ring-1 focus:ring-[#1ed760]",
+          isOpen && "border-[#1ed760] ring-1 ring-[#1ed760]",
+          error && "border-[#f15e6c] focus:border-[#f15e6c] focus:ring-[#f15e6c]",
           disabled && "opacity-50 cursor-not-allowed"
         )}
         onClick={() => !disabled && setIsOpen(!isOpen)}
@@ -118,14 +119,14 @@ export function CustomSelect({
         aria-expanded={isOpen}
         aria-haspopup="listbox"
       >
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2 min-w-0">
           {selectedOption?.icon && (
-            <selectedOption.icon className="h-4 w-4 text-spotify-text-gray" />
+            <selectedOption.icon className="h-4 w-4 text-[#b3b3b3] shrink-0" />
           )}
           <span
             className={cn(
               "truncate",
-              !selectedOption && "text-spotify-text-gray"
+              !selectedOption && "text-[#a7a7a7]"
             )}
           >
             {selectedOption?.label || placeholder}
@@ -133,15 +134,15 @@ export function CustomSelect({
         </div>
         <ChevronDown
           className={cn(
-            "h-4 w-4 text-spotify-text-gray transition-transform duration-200",
-            isOpen && "rotate-180"
+            "h-4 w-4 text-[#b3b3b3] shrink-0 transition-transform duration-200",
+            isOpen && "rotate-180 text-white"
           )}
         />
       </div>
 
       {/* Dropdown Options */}
       {isOpen && (
-        <div className="absolute z-50 w-full mt-1 bg-spotify-light-gray border border-spotify-light-gray rounded-md shadow-xl max-h-60 overflow-auto">
+        <div className="absolute z-50 w-full mt-1.5 py-1 bg-[#242424] border border-white/10 rounded-lg shadow-2xl max-h-60 overflow-auto">
           {options.map((option, index) => {
             const IconComponent = option.icon;
             const isSelected = option.value === value;
@@ -154,12 +155,12 @@ export function CustomSelect({
                   optionRefs.current[index] = el;
                 }}
                 className={cn(
-                  "flex items-center gap-3 px-4 py-3 cursor-pointer transition-all duration-200",
-                  isSelected && "bg-spotify-green text-black font-medium",
-                  !isSelected && isFocused && "bg-spotify-hover text-white",
+                  "flex items-center gap-2.5 px-3.5 py-2.5 text-sm cursor-pointer transition-colors duration-150",
+                  isSelected && "bg-[#1ed760]/15 text-[#1ed760] font-semibold",
+                  !isSelected && isFocused && "bg-white/10 text-white",
                   !isSelected &&
                     !isFocused &&
-                    "text-white hover:bg-spotify-green hover:text-black hover:translate-x-1"
+                    "text-[#e5e5e5] hover:bg-white/10 hover:text-white"
                 )}
                 onClick={() => handleOptionClick(option.value)}
                 onMouseEnter={() => setFocusedIndex(index)}
@@ -170,7 +171,7 @@ export function CustomSelect({
                   <IconComponent className="h-4 w-4 flex-shrink-0" />
                 )}
                 <span className="flex-1 truncate">{option.label}</span>
-                {isSelected && <Check className="h-4 w-4 flex-shrink-0" />}
+                {isSelected && <Check className="h-4 w-4 flex-shrink-0 text-[#1ed760]" />}
               </div>
             );
           })}

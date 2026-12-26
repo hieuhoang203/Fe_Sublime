@@ -3,7 +3,6 @@
 import { useState, useRef, useEffect } from "react";
 import {
   Search,
-  Bell,
   Home,
   ChevronLeft,
   ChevronRight,
@@ -16,6 +15,7 @@ import {
   Menu,
   Download,
 } from "lucide-react";
+import { NotificationBell } from "./notification-bell";
 import { useAuth } from "@/contexts/auth-context";
 import { useSidebar } from "@/contexts/sidebar-context";
 import { useRouter, usePathname } from "next/navigation";
@@ -209,13 +209,7 @@ export function Header({ userType }: HeaderProps) {
           </div>
         ) : (
           <div className="flex items-center gap-1 sm:gap-2" ref={menuRef}>
-            <button
-              type="button"
-              aria-label="What's new"
-              className="hidden sm:flex w-9 h-9 rounded-full text-[#b3b3b3] hover:text-white hover:scale-105 items-center justify-center transition-all"
-            >
-              <Bell className="h-4 w-4" />
-            </button>
+            <NotificationBell />
 
             <div className="relative">
               <button

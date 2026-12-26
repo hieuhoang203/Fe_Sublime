@@ -110,7 +110,7 @@ function AppLayoutContent({
 
   const handlePostMoment = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!momentText.trim() || !activeSong?.id) return;
+    if (!momentText.trim() || !activeSong?.id || !isAuthenticated) return;
     const ts = Math.floor(musicPlayer.currentTime || 0);
     setPostingMoment(true);
     try {
@@ -122,38 +122,12 @@ function AppLayoutContent({
       );
       if (res.result?.status && res.data) {
         setMoments((prev) =>
-          [...prev, res.data!].sort((a, b) => a.timestampSeconds - b.timestampSeconds)
+          [...prev, res.data!].sort(
+            (a, b) => a.timestampSeconds - b.timestampSeconds
+          )
         );
-      } else {
-        // Optimistic local fallback for demo tracks not in DB
-        setMoments((prev) =>
-          [
-            ...prev,
-            {
-              id: Date.now().toString(),
-              timestampSeconds: ts,
-              content: momentText.trim(),
-              emoji: momentEmoji,
-              userName: user?.firstName || "You",
-            },
-          ].sort((a, b) => a.timestampSeconds - b.timestampSeconds)
-        );
+        setMomentText("");
       }
-      setMomentText("");
-    } catch {
-      setMoments((prev) =>
-        [
-          ...prev,
-          {
-            id: Date.now().toString(),
-            timestampSeconds: ts,
-            content: momentText.trim(),
-            emoji: momentEmoji,
-            userName: user?.firstName || "You",
-          },
-        ].sort((a, b) => a.timestampSeconds - b.timestampSeconds)
-      );
-      setMomentText("");
     } finally {
       setPostingMoment(false);
     }

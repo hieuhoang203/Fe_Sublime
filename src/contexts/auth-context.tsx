@@ -61,8 +61,15 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   );
 
   const logout = useCallback(() => {
-    if (typeof window !== "undefined" && localStorage.getItem(STORAGE_KEYS.TOKEN)) {
-      AXIOS_API.AUTH.logout().catch(() => {});
+    if (typeof window !== "undefined") {
+      const fcmToken = localStorage.getItem("sublime_fcm_token");
+      if (fcmToken && localStorage.getItem(STORAGE_KEYS.TOKEN)) {
+        AXIOS_API.NOTIFICATION.unregisterFcmToken(fcmToken).catch(() => {});
+      }
+      localStorage.removeItem("sublime_fcm_token");
+      if (localStorage.getItem(STORAGE_KEYS.TOKEN)) {
+        AXIOS_API.AUTH.logout().catch(() => {});
+      }
     }
     setToken(null);
     setUser(null);

@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Link from "next/link";
 import { AXIOS_API, SoundDnaPayload } from "@/api/api.service";
 import { useAuth } from "@/contexts/auth-context";
 import { Button } from "@/components/ui/button";
@@ -12,53 +13,96 @@ import {
   Share2,
   Check,
   Disc3,
+  Clock,
+  Loader2,
 } from "lucide-react";
 
 export default function SoundDnaPage() {
-  const { user } = useAuth();
-  const [dna, setDna] = useState<SoundDnaPayload>({
-    userName: user?.firstName ? `${user.firstName} ${user.lastName}` : "Sublime Listener",
-    likedCount: 24,
-    recentPlaysCount: 142,
-    followingCount: 12,
-    topGenres: {
-      Pop: 42,
-      "Lo-fi / Indie": 28,
-      Electronic: 18,
-      "R&B": 12,
-    },
-  });
+  const { isAuthenticated } = useAuth();
+  const [dna, setDna] = useState<SoundDnaPayload | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
 
   useEffect(() => {
+    if (!isAuthenticated) {
+      setDna(null);
+      setLoading(false);
+      return;
+    }
+    setLoading(true);
+    setError(null);
     AXIOS_API.INTERACTION.getSoundDna()
       .then((res) => {
         if (res.result?.status && res.data) {
-          const hasGenres = Object.keys(res.data.topGenres || {}).length > 0;
-          setDna({
-            ...res.data,
-            topGenres: hasGenres
-              ? res.data.topGenres
-              : { Pop: 40, Indie: 30, Electronic: 20, "R&B": 10 },
-          });
+          setDna(res.data);
+        } else {
+          setError(res.result?.responseMessage || "Failed to load Sound DNA.");
         }
       })
-      .catch(() => {});
-  }, []);
+      .catch(() => setError("Cannot reach backend server to load Sound DNA."))
+      .finally(() => setLoading(false));
+  }, [isAuthenticated]);
 
-  const entries = Object.entries(dna.topGenres).sort((a, b) => b[1] - a[1]);
-  const totalScore = entries.reduce((acc, [, v]) => acc + v, 0) || 1;
-  const topGenre = entries[0]?.[0] || "Pop";
+  if (!isAuthenticated) {
+    return (
+      <div className="px-6 py-20 text-center space-y-4">
+        <Sparkles className="h-12 w-12 text-[#1ed760] mx-auto" />
+        <h1 className="text-3xl font-black text-white">Your Sound DNA</h1>
+        <p className="text-sm text-[#b3b3b3] max-w-md mx-auto">
+          Sign in and stream tracks on Sublime to generate your live music
+          genome from your real listening activity.
+        </p>
+        <Button variant="spotify" asChild>
+          <Link href="/login">Log in</Link>
+        </Button>
+      </div>
+    );
+  }
 
-  const archetype =
-    topGenre.toLowerCase().includes("indie") || topGenre.toLowerCase().includes("chill")
-      ? "Midnight Indie Dreamer"
-      : topGenre.toLowerCase().includes("electro")
-      ? "Neon Bass Architect"
-      : "Melodic Pulse Explorer";
+  if (loading) {
+    return (
+      <div className="flex items-center justify-center py-24 text-[#b3b3b3] gap-2">
+        <Loader2 className="h-5 w-5 animate-spin text-[#1ed760]" />
+        <span>Calculating your Sound DNA...</span>
+      </div>
+    );
+  }
+
+  if (error || !dna) {
+    return (
+      <div className="px-6 py-16 text-center space-y-3">
+        <p className="text-sm text-[#f15e6c]">
+          {error || "Could not load Sound DNA."}
+        </p>
+      </div>
+    );
+  }
+
+  const entries = Object.entries(dna.topGenres || {}).sort(
+    (a, b) => b[1] - a[1]
+  );
+  const totalScore = entries.reduce((acc, [, v]) => acc + v, 0);
+  const topGenre = entries[0]?.[0] || null;
+
+  const archetype = !topGenre
+    ? "New Listener"
+    : topGenre.toLowerCase().includes("indie") ||
+      topGenre.toLowerCase().includes("chill") ||
+      topGenre.toLowerCase().includes("lo-fi")
+    ? "Midnight Indie Dreamer"
+    : topGenre.toLowerCase().includes("electro") ||
+      topGenre.toLowerCase().includes("edm")
+    ? "Neon Bass Architect"
+    : topGenre.toLowerCase().includes("hip") ||
+      topGenre.toLowerCase().includes("rap")
+    ? "Rhythm Flow Curator"
+    : "Melodic Pulse Explorer";
 
   const handleShare = async () => {
-    const shareText = `My Sublime Sound DNA: ${archetype} | Top Genre: ${topGenre} | ${dna.recentPlaysCount} plays & ${dna.likedCount} liked tracks!`;
+    const shareText = `My Sublime Sound DNA: ${archetype} | ${
+      topGenre ? `Top Genre: ${topGenre} | ` : ""
+    }${dna.recentPlaysCount} plays & ${dna.likedCount} liked tracks!`;
     try {
       await navigator.clipboard.writeText(shareText);
       setCopied(true);
@@ -78,8 +122,7 @@ export default function SoundDnaPage() {
             Your Sound DNA
           </h1>
           <p className="text-sm text-[#b3b3b3] mt-1">
-            Live music personality card updated from your listening habits — no
-            waiting until December.
+            Computed live from your real plays, likes, and followed artists.
           </p>
         </div>
 
@@ -87,7 +130,7 @@ export default function SoundDnaPage() {
           {copied ? (
             <>
               <Check className="h-4 w-4 mr-1.5" />
-              Copied Share Card Text
+              Copied Share Text
             </>
           ) : (
             <>
@@ -98,15 +141,17 @@ export default function SoundDnaPage() {
         </Button>
       </div>
 
-      {/* Main Split: Shareable Spotify-style DNA Card + Genre Breakdown */}
+      {/* Main Split: Shareable DNA Card + Real Genre Breakdown */}
       <div className="grid grid-cols-1 lg:grid-cols-5 gap-6">
-        {/* Shareable Card */}
         <div className="lg:col-span-2 rounded-2xl bg-gradient-to-br from-[#1db954] via-[#0d7337] to-[#1e1b4b] p-7 flex flex-col justify-between min-h-[380px] shadow-2xl relative overflow-hidden">
           <div className="flex items-center justify-between">
             <span className="text-xs font-extrabold uppercase tracking-widest text-black/80 bg-white/90 px-3 py-1 rounded-full">
               SUBLIME DNA
             </span>
-            <Disc3 className="h-7 w-7 text-white/90 animate-spin" style={{ animationDuration: "12s" }} />
+            <Disc3
+              className="h-7 w-7 text-white/90 animate-spin"
+              style={{ animationDuration: "12s" }}
+            />
           </div>
 
           <div className="space-y-3 my-8">
@@ -117,77 +162,112 @@ export default function SoundDnaPage() {
               {archetype}
             </h2>
             <p className="text-sm text-white/85">
-              Dominant frequency: <span className="font-bold text-white">{topGenre}</span>
+              {topGenre ? (
+                <>
+                  Dominant frequency:{" "}
+                  <span className="font-bold text-white">{topGenre}</span>
+                </>
+              ) : (
+                "Play and like tracks to discover your top genre."
+              )}
             </p>
           </div>
 
           <div className="grid grid-cols-3 gap-3 pt-4 border-t border-white/20 text-white">
             <div>
               <p className="text-2xl font-black">{dna.recentPlaysCount}</p>
-              <p className="text-[11px] text-white/75 uppercase font-bold">Plays</p>
+              <p className="text-[11px] text-white/75 uppercase font-bold">
+                Plays
+              </p>
             </div>
             <div>
               <p className="text-2xl font-black">{dna.likedCount}</p>
-              <p className="text-[11px] text-white/75 uppercase font-bold">Liked</p>
+              <p className="text-[11px] text-white/75 uppercase font-bold">
+                Liked
+              </p>
             </div>
             <div>
               <p className="text-2xl font-black">{dna.followingCount}</p>
-              <p className="text-[11px] text-white/75 uppercase font-bold">Following</p>
+              <p className="text-[11px] text-white/75 uppercase font-bold">
+                Following
+              </p>
             </div>
           </div>
         </div>
 
-        {/* Genre Spectrum & Stats */}
+        {/* Real Genre Spectrum & Stats */}
         <div className="lg:col-span-3 space-y-5">
           <div className="bg-[#181818] border border-white/[0.06] rounded-xl p-6 space-y-5">
             <h3 className="text-lg font-bold text-white">Genre Spectrum</h3>
-            <div className="space-y-4">
-              {entries.map(([genre, score], idx) => {
-                const pct = Math.round((score / totalScore) * 100);
-                const barColors = [
-                  "bg-[#1ed760]",
-                  "bg-[#a855f7]",
-                  "bg-[#38bdf8]",
-                  "bg-[#f43f5e]",
-                  "bg-[#f59e0b]",
-                ];
-                return (
-                  <div key={genre} className="space-y-1.5">
-                    <div className="flex items-center justify-between text-sm">
-                      <span className="font-semibold text-white">{genre}</span>
-                      <span className="text-xs font-bold text-[#b3b3b3] tabular-nums">
-                        {pct}%
-                      </span>
+            {entries.length === 0 ? (
+              <div className="py-10 text-center space-y-2">
+                <Disc3 className="h-9 w-9 text-[#727272] mx-auto" />
+                <p className="text-sm font-semibold text-white">
+                  No genre activity yet
+                </p>
+                <p className="text-xs text-[#b3b3b3]">
+                  Start streaming or liking songs on Sublime to build your genre
+                  spectrum.
+                </p>
+                <Button variant="spotifySecondary" size="sm" asChild>
+                  <Link href="/">Explore Music</Link>
+                </Button>
+              </div>
+            ) : (
+              <div className="space-y-4">
+                {entries.map(([genre, score], idx) => {
+                  const pct = Math.round((score / totalScore) * 100);
+                  const barColors = [
+                    "bg-[#1ed760]",
+                    "bg-[#a855f7]",
+                    "bg-[#38bdf8]",
+                    "bg-[#f43f5e]",
+                    "bg-[#f59e0b]",
+                  ];
+                  return (
+                    <div key={genre} className="space-y-1.5">
+                      <div className="flex items-center justify-between text-sm">
+                        <span className="font-semibold text-white">{genre}</span>
+                        <span className="text-xs font-bold text-[#b3b3b3] tabular-nums">
+                          {pct}%
+                        </span>
+                      </div>
+                      <div className="h-2.5 bg-white/10 rounded-full overflow-hidden">
+                        <div
+                          className={`h-full rounded-full transition-all duration-500 ${
+                            barColors[idx % barColors.length]
+                          }`}
+                          style={{ width: `${pct}%` }}
+                        />
+                      </div>
                     </div>
-                    <div className="h-2.5 bg-white/10 rounded-full overflow-hidden">
-                      <div
-                        className={`h-full rounded-full transition-all duration-500 ${
-                          barColors[idx % barColors.length]
-                        }`}
-                        style={{ width: `${pct}%` }}
-                      />
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
+                  );
+                })}
+              </div>
+            )}
           </div>
 
-          <div className="grid grid-cols-3 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
             <div className="bg-[#181818] border border-white/[0.06] rounded-xl p-4">
               <Headphones className="h-5 w-5 text-[#1ed760] mb-2" />
-              <p className="text-2xl font-extrabold text-white">22:00</p>
+              <p className="text-2xl font-extrabold text-white">
+                {dna.peakListeningHour || "—"}
+              </p>
               <p className="text-xs text-[#b3b3b3]">Peak Listening Hour</p>
             </div>
             <div className="bg-[#181818] border border-white/[0.06] rounded-xl p-4">
-              <Heart className="h-5 w-5 text-[#ec4899] mb-2" />
-              <p className="text-2xl font-extrabold text-white">86%</p>
-              <p className="text-xs text-[#b3b3b3]">Chill Vibe Score</p>
+              <Clock className="h-5 w-5 text-[#ec4899] mb-2" />
+              <p className="text-2xl font-extrabold text-white">
+                {dna.totalListeningMinutes ?? 0}m
+              </p>
+              <p className="text-xs text-[#b3b3b3]">Total Listening Time</p>
             </div>
             <div className="bg-[#181818] border border-white/[0.06] rounded-xl p-4">
               <Users className="h-5 w-5 text-[#38bdf8] mb-2" />
-              <p className="text-2xl font-extrabold text-white">Top 5%</p>
-              <p className="text-xs text-[#b3b3b3]">Discovery Explorer</p>
+              <p className="text-2xl font-extrabold text-white">
+                {entries.length}
+              </p>
+              <p className="text-xs text-[#b3b3b3]">Genres Explored</p>
             </div>
           </div>
         </div>

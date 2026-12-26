@@ -3,7 +3,7 @@
 import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
-import { AXIOS_API, GenreItem } from "@/api/api.service";
+import { AXIOS_API, AlbumItem, GenreItem } from "@/api/api.service";
 import { uploadToCloudinary } from "@/lib/cloudinary-upload";
 import {
   Upload,
@@ -17,8 +17,10 @@ import {
 export default function ArtistUpload() {
   const router = useRouter();
   const [genres, setGenres] = useState<GenreItem[]>([]);
+  const [albums, setAlbums] = useState<AlbumItem[]>([]);
   const [name, setName] = useState("");
   const [genreId, setGenreId] = useState("");
+  const [albumId, setAlbumId] = useState("");
   const [releaseDate, setReleaseDate] = useState(
     new Date().toISOString().split("T")[0]
   );
@@ -41,6 +43,13 @@ export default function ArtistUpload() {
       .then((res) => {
         if (res.result?.status && res.data) {
           setGenres(res.data);
+        }
+      })
+      .catch(() => {});
+    AXIOS_API.ALBUM.getMyAlbums()
+      .then((res) => {
+        if (res.result?.status && res.data) {
+          setAlbums(res.data);
         }
       })
       .catch(() => {});
@@ -105,6 +114,7 @@ export default function ArtistUpload() {
         audio: audioUploaded.url,
         avatar: avatarUrl,
         duration: audioUploaded.duration || 0,
+        albumId: albumId || undefined,
         genreId: genreId || undefined,
         description: description.trim(),
         lyrics: lyrics.trim() || undefined,
@@ -257,7 +267,7 @@ export default function ArtistUpload() {
               />
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
               <div className="space-y-1.5">
                 <label className="text-xs font-bold uppercase tracking-wider text-[#b3b3b3] block">
                   Genre
@@ -274,6 +284,27 @@ export default function ArtistUpload() {
                   {genres.map((g) => (
                     <option key={g.id} value={g.id} className="bg-[#282828]">
                       {g.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="space-y-1.5">
+                <label className="text-xs font-bold uppercase tracking-wider text-[#b3b3b3] block">
+                  Album
+                </label>
+                <select
+                  value={albumId}
+                  onChange={(e) => setAlbumId(e.target.value)}
+                  disabled={submitting}
+                  className="w-full enhanced-select h-12"
+                >
+                  <option value="" className="bg-[#282828]">
+                    Single (no album)
+                  </option>
+                  {albums.map((a) => (
+                    <option key={a.id} value={a.id} className="bg-[#282828]">
+                      {a.title}
                     </option>
                   ))}
                 </select>

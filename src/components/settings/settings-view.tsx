@@ -3,6 +3,7 @@
 import { useState, useEffect } from "react";
 import Link from "next/link";
 import { useAuth } from "@/contexts/auth-context";
+import { useNotifications } from "@/contexts/notification-context";
 import { AXIOS_API } from "@/api/api.service";
 import { uploadToCloudinary } from "@/lib/cloudinary-upload";
 import { Button } from "@/components/ui/button";
@@ -119,6 +120,7 @@ function SpotifySelect({
 
 export function SettingsView() {
   const { user, isAuthenticated, updateUserLocal } = useAuth();
+  const { pushPermission, fcmToken, enableBrowserPush } = useNotifications();
   const [activeTab, setActiveTab] = useState<"profile" | "preferences" | "security">("profile");
 
   // Profile form state (from real AuthContext)
@@ -501,10 +503,26 @@ export function SettingsView() {
               description="Receive new releases, artist approvals, and Sound DNA updates via Resend."
             />
             <SpotifyToggle
-              checked={prefs.pushNotifications}
-              onChange={(v) => updatePref("pushNotifications", v)}
-              label="Push Notifications"
-              description="Browser alerts when followed artists drop new tracks."
+              checked={Boolean(fcmToken && pushPermission === "granted") || prefs.pushNotifications}
+              onChange={async (v) => {
+                if (v) {
+                  const ok = await enableBrowserPush();
+                  updatePref("pushNotifications", ok);
+                } else {
+                  if (fcmToken) {
+                    await AXIOS_API.NOTIFICATION.unregisterFcmToken(fcmToken).catch(() => {});
+                  }
+                  updatePref("pushNotifications", false);
+                }
+              }}
+              label="Push Notifications (Firebase)"
+              description={
+                pushPermission === "denied"
+                  ? "Browser notifications are blocked in your browser site settings."
+                  : pushPermission === "granted" && fcmToken
+                  ? "Connected to Firebase Cloud Messaging for real-time browser alerts."
+                  : "Receive real-time browser push alerts for approvals, likes, follows, and new releases."
+              }
             />
             <SpotifyToggle
               checked={prefs.autoplayNext}

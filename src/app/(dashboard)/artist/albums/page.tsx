@@ -1,122 +1,61 @@
 "use client";
 
-import { MainLayout } from "@/components/layout/main-layout";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
+import { useState, useEffect, useCallback } from "react";
+import { AXIOS_API, AlbumItem } from "@/api/api.service";
 import { Button } from "@/components/ui/button";
-import { AlbumForm } from "@/components/forms/album-form";
+import { AlbumForm, AlbumFormData } from "@/components/forms/album-form";
+import { useConfirmDialog } from "@/components/ui/confirm-dialog";
 import {
   Album,
   Plus,
   Edit,
   Trash2,
-  Play,
   Music,
-  MoreVertical,
   Search,
-  Filter,
   Calendar,
   Clock,
+  Loader2,
 } from "lucide-react";
-import { Input } from "@/components/ui/input";
-import { useState } from "react";
-import { useConfirmDialog } from "@/components/ui/confirm-dialog";
-
-interface AlbumData {
-  id: string;
-  title: string;
-  artist: string;
-  releaseDate: string;
-  genre: string;
-  description?: string;
-  coverImage?: string;
-  totalTracks: number;
-  duration?: string;
-  status: "draft" | "published" | "archived";
-  label?: string;
-  copyright?: string;
-  language?: string;
-  explicit?: boolean;
-  tags?: string[];
-  plays: number;
-}
+import { cn } from "@/lib/utils";
 
 export default function ArtistAlbums() {
   const { confirm, ConfirmDialog } = useConfirmDialog();
+  const [albums, setAlbums] = useState<AlbumItem[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
   const [showAlbumForm, setShowAlbumForm] = useState(false);
-  const [editingAlbum, setEditingAlbum] = useState<AlbumData | null>(null);
+  const [editingAlbum, setEditingAlbum] = useState<AlbumItem | null>(null);
   const [searchTerm, setSearchTerm] = useState("");
   const [filterStatus, setFilterStatus] = useState<string>("all");
 
-  // Mock data - replace with actual API calls
-  const [albums, setAlbums] = useState<AlbumData[]>([
-    {
-      id: "1",
-      title: "Summer Collection",
-      artist: "Current Artist",
-      releaseDate: "2024-06-15",
-      genre: "Pop",
-      description:
-        "A collection of upbeat summer tracks perfect for sunny days.",
-      coverImage: "/api/placeholder/120/120",
-      totalTracks: 8,
-      duration: "32:15",
-      status: "published",
-      label: "Independent",
-      copyright: "© 2024 Current Artist",
-      language: "en",
-      explicit: false,
-      tags: ["summer", "upbeat", "pop"],
-      plays: 234567,
-    },
-    {
-      id: "2",
-      title: "Night Songs",
-      artist: "Current Artist",
-      releaseDate: "2024-05-20",
-      genre: "Electronic",
-      description: "Dark and atmospheric electronic music for late nights.",
-      coverImage: "/api/placeholder/120/120",
-      totalTracks: 6,
-      duration: "28:45",
-      status: "published",
-      label: "Independent",
-      copyright: "© 2024 Current Artist",
-      language: "en",
-      explicit: false,
-      tags: ["electronic", "dark", "atmospheric"],
-      plays: 189234,
-    },
-    {
-      id: "3",
-      title: "Fresh Start",
-      artist: "Current Artist",
-      releaseDate: "2024-07-01",
-      genre: "Indie",
-      description: "New beginnings and fresh perspectives in indie music.",
-      coverImage: "/api/placeholder/120/120",
-      totalTracks: 10,
-      duration: "42:30",
-      status: "draft",
-      label: "Independent",
-      copyright: "© 2024 Current Artist",
-      language: "en",
-      explicit: false,
-      tags: ["indie", "fresh", "new"],
-      plays: 0,
-    },
-  ]);
+  const fetchAlbums = useCallback(async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      const res = await AXIOS_API.ALBUM.getMyAlbums();
+      if (res.result?.status && res.data) {
+        setAlbums(res.data);
+      } else {
+        setError(res.result?.responseMessage || "Failed to load your albums.");
+      }
+    } catch {
+      setError("Cannot reach backend server to load albums.");
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    fetchAlbums();
+  }, [fetchAlbums]);
 
   const filteredAlbums = albums.filter((album) => {
+    const q = searchTerm.toLowerCase();
     const matchesSearch =
-      album.title.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      album.genre.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      album.description?.toLowerCase().includes(searchTerm.toLowerCase());
+      album.title.toLowerCase().includes(q) ||
+      (album.genre || "").toLowerCase().includes(q) ||
+      (album.description || "").toLowerCase().includes(q);
     const matchesFilter =
       filterStatus === "all" || album.status === filterStatus;
     return matchesSearch && matchesFilter;
@@ -127,309 +66,280 @@ export default function ArtistAlbums() {
     setShowAlbumForm(true);
   };
 
-  const handleEditAlbum = (album: AlbumData) => {
+  const handleEditAlbum = (album: AlbumItem) => {
     setEditingAlbum(album);
     setShowAlbumForm(true);
   };
 
-  const handleDeleteAlbum = async (albumId: string) => {
-    const confirmed = await confirm({
+  const handleDeleteAlbum = async (album: AlbumItem) => {
+    await confirm({
       title: "Delete Album",
-      description:
-        "Are you sure you want to delete this album? This action cannot be undone and will remove all associated songs.",
+      description: `Are you sure you want to delete "${album.title}"? Tracks linked to this album will remain in your catalog as singles.`,
       variant: "destructive",
       confirmText: "Delete",
-      onConfirm: () => {
-        setAlbums((prev) => prev.filter((album) => album.id !== albumId));
+      onConfirm: async () => {
+        const res = await AXIOS_API.ALBUM.deleteByArtist(album.id);
+        if (res.result?.status) {
+          setAlbums((prev) => prev.filter((a) => a.id !== album.id));
+        } else {
+          setError(res.result?.responseMessage || "Failed to delete album.");
+        }
       },
     });
   };
 
-  const handleAlbumSubmit = (data: any) => {
-    if (editingAlbum) {
-      // Update existing album
-      setAlbums((prev) =>
-        prev.map((album) =>
-          album.id === editingAlbum.id ? { ...album, ...data } : album
-        )
-      );
-    } else {
-      // Add new album
-      const newAlbum: AlbumData = {
-        id: Date.now().toString(),
-        ...data,
-        plays: 0,
-      };
-      setAlbums((prev) => [newAlbum, ...prev]);
-    }
-    setShowAlbumForm(false);
-    setEditingAlbum(null);
-  };
+  const handleAlbumSubmit = async (data: AlbumFormData) => {
+    setSaving(true);
+    setError(null);
+    try {
+      const res = editingAlbum
+        ? await AXIOS_API.ALBUM.updateByArtist(editingAlbum.id, data)
+        : await AXIOS_API.ALBUM.createByArtist(data);
 
-  const getStatusColor = (status: string) => {
-    switch (status) {
-      case "published":
-        return "bg-green-500/20 text-green-400 border-green-500/30";
-      case "draft":
-        return "bg-yellow-500/20 text-yellow-400 border-yellow-500/30";
-      case "archived":
-        return "bg-gray-500/20 text-gray-400 border-gray-500/30";
-      default:
-        return "bg-gray-500/20 text-gray-400 border-gray-500/30";
+      if (!res.result?.status || !res.data) {
+        setError(res.result?.responseMessage || "Failed to save album.");
+        return;
+      }
+
+      if (editingAlbum) {
+        setAlbums((prev) =>
+          prev.map((a) => (a.id === editingAlbum.id ? res.data! : a))
+        );
+      } else {
+        setAlbums((prev) => [res.data!, ...prev]);
+      }
+      setShowAlbumForm(false);
+      setEditingAlbum(null);
+    } catch {
+      setError("Cannot reach backend server to save album.");
+    } finally {
+      setSaving(false);
     }
   };
 
-  const formatPlays = (plays: number) => {
-    if (plays >= 1000000) {
-      return `${(plays / 1000000).toFixed(1)}M`;
-    } else if (plays >= 1000) {
-      return `${(plays / 1000).toFixed(1)}K`;
-    }
-    return plays.toString();
+  const statusBadgeClass = (status: string) => {
+    if (status === "published") return "bg-[#1ed760]/15 text-[#1ed760]";
+    if (status === "draft") return "bg-amber-500/15 text-amber-400";
+    return "bg-white/10 text-[#b3b3b3]";
   };
 
   return (
-    <div className="p-6 space-y-6">
-      {/* Header */}
-      <div className="flex items-center justify-between">
+    <div className="px-4 sm:px-6 py-5 sm:py-6 space-y-6">
+      <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h1 className="text-3xl font-bold text-white">My Albums</h1>
-          <p className="text-spotify-text-gray mt-2">
-            Manage your album collection
+          <span className="text-xs font-bold uppercase tracking-wider text-[#1ed760]">
+            Sublime for Artists
+          </span>
+          <h1 className="text-2xl sm:text-3xl font-black tracking-tight text-white mt-0.5">
+            My Albums ({albums.length})
+          </h1>
+          <p className="text-xs text-[#b3b3b3] mt-1">
+            Create and organize your album discography.
           </p>
         </div>
         <Button onClick={handleAddAlbum} variant="spotify">
-          <Plus className="h-4 w-4 mr-2" />
+          <Plus className="h-4 w-4 mr-1.5" />
           Create New Album
         </Button>
       </div>
 
-      {/* Search and Filter */}
-      <Card className="bg-spotify-gray border-spotify-light-gray">
-        <CardContent className="p-4">
-          <div className="flex flex-col md:flex-row gap-4">
-            <div className="flex-1 relative">
-              <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-spotify-text-gray" />
-              <Input
-                placeholder="Search albums, genres, or descriptions..."
-                value={searchTerm}
-                onChange={(e) => setSearchTerm(e.target.value)}
-                className="pl-10 pr-4 bg-spotify-light-gray border border-spotify-light-gray text-white placeholder:text-spotify-text-gray focus:border-spotify-green focus:ring-2 focus:ring-spotify-green/20"
-              />
-            </div>
-            <div className="flex gap-2">
-              <div className="custom-select-wrapper">
-                <select
-                  value={filterStatus}
-                  onChange={(e) => setFilterStatus(e.target.value)}
-                  className="enhanced-select"
-                >
-                  <option
-                    value="all"
-                    className="bg-spotify-light-gray text-white"
-                  >
-                    All Status
-                  </option>
-                  <option
-                    value="draft"
-                    className="bg-spotify-light-gray text-white"
-                  >
-                    Draft
-                  </option>
-                  <option
-                    value="published"
-                    className="bg-spotify-light-gray text-white"
-                  >
-                    Published
-                  </option>
-                  <option
-                    value="archived"
-                    className="bg-spotify-light-gray text-white"
-                  >
-                    Archived
-                  </option>
-                </select>
-              </div>
-              <Button variant="spotifySecondary" size="sm">
-                <Filter className="h-4 w-4 mr-2" />
-                Filter
-              </Button>
-            </div>
-          </div>
-        </CardContent>
-      </Card>
+      {/* Filters + Search */}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center gap-2">
+          {(["all", "published", "draft", "archived"] as const).map((st) => (
+            <button
+              key={st}
+              type="button"
+              onClick={() => setFilterStatus(st)}
+              className={cn(
+                "px-3.5 py-1.5 rounded-full text-xs font-bold capitalize transition-colors",
+                filterStatus === st
+                  ? "bg-white text-black"
+                  : "bg-[#232323] text-white hover:bg-[#2a2a2a]"
+              )}
+            >
+              {st}
+            </button>
+          ))}
+        </div>
 
-      {/* Albums Grid */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-        {filteredAlbums.map((album) => (
-          <Card
-            key={album.id}
-            className="bg-spotify-gray border-spotify-light-gray hover:border-spotify-green/50 transition-all duration-300 group"
-          >
-            <CardContent className="p-0">
-              {/* Album Cover */}
-              <div className="relative">
-                <div className="w-full h-48 bg-spotify-light-gray flex items-center justify-center overflow-hidden">
-                  {album.coverImage ? (
-                    <img
-                      src={album.coverImage}
-                      alt={album.title}
-                      className="w-full h-full object-cover"
-                    />
-                  ) : (
-                    <Album className="h-16 w-16 text-spotify-text-gray" />
+        <div className="relative flex items-center bg-[#242424] rounded-full h-10 px-4 w-full sm:w-72">
+          <Search className="h-4 w-4 text-[#b3b3b3] mr-2.5 shrink-0" />
+          <input
+            type="text"
+            placeholder="Search albums or genres..."
+            value={searchTerm}
+            onChange={(e) => setSearchTerm(e.target.value)}
+            className="w-full bg-transparent text-sm text-white placeholder:text-[#b3b3b3] focus:outline-none"
+          />
+        </div>
+      </div>
+
+      {error && (
+        <div className="p-3.5 rounded-md bg-[#f15e6c]/15 border border-[#f15e6c]/40 text-sm text-[#f15e6c]">
+          {error}
+        </div>
+      )}
+
+      {loading ? (
+        <div className="flex items-center justify-center py-20 text-[#b3b3b3] gap-2">
+          <Loader2 className="h-5 w-5 animate-spin text-[#1ed760]" />
+          <span>Loading your albums...</span>
+        </div>
+      ) : filteredAlbums.length === 0 ? (
+        <div className="text-center py-16 bg-[#181818] border border-white/[0.06] rounded-xl space-y-3">
+          <Album className="h-10 w-10 text-[#b3b3b3] mx-auto" />
+          <p className="text-white font-bold">
+            {albums.length === 0
+              ? "No albums created yet"
+              : "No matching albums"}
+          </p>
+          <p className="text-xs text-[#b3b3b3]">
+            {albums.length === 0
+              ? "Start by creating your first album to group your releases."
+              : "Try adjusting your search or status filter."}
+          </p>
+          {albums.length === 0 && (
+            <Button onClick={handleAddAlbum} variant="spotify" size="sm">
+              <Plus className="h-4 w-4 mr-1.5" />
+              Create Your First Album
+            </Button>
+          )}
+        </div>
+      ) : (
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+          {filteredAlbums.map((album) => (
+            <div
+              key={album.id}
+              className="bg-[#181818] border border-white/[0.06] hover:border-white/15 rounded-xl overflow-hidden transition-colors flex flex-col"
+            >
+              <div className="relative h-48 bg-[#121212] flex items-center justify-center overflow-hidden">
+                {album.coverImage ? (
+                  <img
+                    src={album.coverImage}
+                    alt={album.title}
+                    className="w-full h-full object-cover"
+                  />
+                ) : (
+                  <Album className="h-14 w-14 text-[#555]" />
+                )}
+                <span
+                  className={cn(
+                    "absolute top-3 right-3 text-[11px] font-bold px-2.5 py-0.5 rounded-full capitalize backdrop-blur-sm",
+                    statusBadgeClass(album.status)
+                  )}
+                >
+                  {album.status}
+                </span>
+              </div>
+
+              <div className="p-4 flex-1 flex flex-col justify-between space-y-3">
+                <div className="space-y-1.5">
+                  <h3 className="text-white font-bold text-base truncate">
+                    {album.title}
+                  </h3>
+                  <p className="text-xs text-[#b3b3b3] truncate">
+                    {album.artist}
+                    {album.genre ? ` • ${album.genre}` : ""}
+                  </p>
+                  {album.description && (
+                    <p className="text-xs text-[#a7a7a7] line-clamp-2 pt-0.5">
+                      {album.description}
+                    </p>
                   )}
                 </div>
 
-                {/* Play Button Overlay */}
-                <div className="absolute inset-0 bg-black/50 opacity-0 group-hover:opacity-100 transition-opacity duration-300 flex items-center justify-center">
-                  <Button
-                    variant="spotify"
-                    size="icon"
-                    className="h-12 w-12 rounded-full"
-                  >
-                    <Play className="h-6 w-6" />
-                  </Button>
-                </div>
-
-                {/* Status Badge */}
-                <div className="absolute top-3 right-3">
-                  <span
-                    className={`text-xs px-2 py-1 rounded-full font-medium border ${getStatusColor(
-                      album.status
-                    )}`}
-                  >
-                    {album.status.charAt(0).toUpperCase() +
-                      album.status.slice(1)}
-                  </span>
-                </div>
-              </div>
-
-              {/* Album Info */}
-              <div className="p-4 space-y-3">
-                <div>
-                  <h3 className="text-white font-bold text-lg truncate group-hover:text-gradient transition-all duration-300">
-                    {album.title}
-                  </h3>
-                  <p className="text-spotify-text-gray text-sm">
-                    {album.artist} • {album.genre}
-                  </p>
-                </div>
-
-                {album.description && (
-                  <p className="text-spotify-text-gray text-sm line-clamp-2">
-                    {album.description}
-                  </p>
-                )}
-
-                {/* Album Stats */}
-                <div className="flex items-center justify-between text-sm text-spotify-text-gray">
-                  <div className="flex items-center gap-4">
-                    <span className="flex items-center gap-1">
-                      <Music className="h-4 w-4" />
-                      {album.totalTracks} tracks
-                    </span>
-                    {album.duration && (
+                <div className="space-y-3">
+                  <div className="flex items-center justify-between text-xs text-[#b3b3b3]">
+                    <div className="flex items-center gap-3">
                       <span className="flex items-center gap-1">
-                        <Clock className="h-4 w-4" />
-                        {album.duration}
+                        <Music className="h-3.5 w-3.5" />
+                        {album.totalTracks} tracks
                       </span>
-                    )}
+                      <span className="flex items-center gap-1">
+                        <Clock className="h-3.5 w-3.5" />
+                        {album.duration || "0:00"}
+                      </span>
+                    </div>
+                    <span className="font-semibold text-white">
+                      {album.plays.toLocaleString()} plays
+                    </span>
                   </div>
-                  <span className="font-medium text-white">
-                    {formatPlays(album.plays)} plays
-                  </span>
-                </div>
 
-                {/* Release Date */}
-                <div className="flex items-center gap-1 text-xs text-spotify-text-gray">
-                  <Calendar className="h-3 w-3" />
-                  Released {new Date(album.releaseDate).toLocaleDateString()}
-                </div>
+                  {album.releaseDate && (
+                    <div className="flex items-center gap-1.5 text-[11px] text-[#8a8a8a]">
+                      <Calendar className="h-3 w-3" />
+                      Released {album.releaseDate}
+                    </div>
+                  )}
 
-                {/* Tags */}
-                {album.tags && album.tags.length > 0 && (
-                  <div className="flex flex-wrap gap-1">
-                    {album.tags.slice(0, 3).map((tag, index) => (
-                      <span
-                        key={index}
-                        className="px-2 py-1 bg-spotify-light-gray text-white text-xs rounded-full"
-                      >
-                        {tag}
-                      </span>
-                    ))}
-                    {album.tags.length > 3 && (
-                      <span className="px-2 py-1 bg-spotify-light-gray text-spotify-text-gray text-xs rounded-full">
-                        +{album.tags.length - 3}
-                      </span>
-                    )}
-                  </div>
-                )}
+                  {album.tags && album.tags.length > 0 && (
+                    <div className="flex flex-wrap gap-1">
+                      {album.tags.slice(0, 4).map((tag) => (
+                        <span
+                          key={tag}
+                          className="px-2 py-0.5 bg-white/[0.06] text-white text-[11px] rounded-full"
+                        >
+                          #{tag}
+                        </span>
+                      ))}
+                    </div>
+                  )}
 
-                {/* Actions */}
-                <div className="flex items-center justify-between pt-2">
-                  <div className="flex items-center gap-2">
-                    <Button
-                      variant="ghost"
-                      size="icon"
-                      className="h-8 w-8 text-spotify-text-gray hover:text-white"
+                  <div className="flex items-center justify-end gap-1.5 pt-2 border-t border-white/[0.06]">
+                    <button
+                      type="button"
                       onClick={() => handleEditAlbum(album)}
+                      title="Edit album"
+                      className="p-1.5 rounded-md text-[#b3b3b3] hover:text-[#1ed760] hover:bg-[#1ed760]/15 transition-colors"
                     >
                       <Edit className="h-4 w-4" />
-                    </Button>
-                    <Button
-                      variant="ghost"
-                      size="icon"
-                      className="h-8 w-8 text-spotify-text-gray hover:text-red-400"
-                      onClick={() => handleDeleteAlbum(album.id)}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleDeleteAlbum(album)}
+                      title="Delete album"
+                      className="p-1.5 rounded-md text-[#b3b3b3] hover:text-[#f15e6c] hover:bg-[#f15e6c]/15 transition-colors"
                     >
                       <Trash2 className="h-4 w-4" />
-                    </Button>
+                    </button>
                   </div>
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    className="h-8 w-8 text-spotify-text-gray hover:text-white"
-                  >
-                    <MoreVertical className="h-4 w-4" />
-                  </Button>
                 </div>
               </div>
-            </CardContent>
-          </Card>
-        ))}
+            </div>
+          ))}
+        </div>
+      )}
 
-        {filteredAlbums.length === 0 && (
-          <div className="col-span-full text-center py-12">
-            <Album className="h-12 w-12 text-spotify-text-gray mx-auto mb-4" />
-            <h3 className="text-white text-lg font-medium mb-2">
-              No albums found
-            </h3>
-            <p className="text-spotify-text-gray mb-4">
-              {searchTerm || filterStatus !== "all"
-                ? "Try adjusting your search or filter criteria"
-                : "Start by creating your first album"}
-            </p>
-            {!searchTerm && filterStatus === "all" && (
-              <Button onClick={handleAddAlbum} variant="spotify">
-                <Plus className="h-4 w-4 mr-2" />
-                Create Your First Album
-              </Button>
-            )}
-          </div>
-        )}
-      </div>
-
-      {/* Album Form Dialog */}
       <AlbumForm
         open={showAlbumForm}
         onOpenChange={setShowAlbumForm}
         onSubmit={handleAlbumSubmit}
-        initialData={editingAlbum || undefined}
-        loading={false}
+        initialData={
+          editingAlbum
+            ? {
+                id: editingAlbum.id,
+                title: editingAlbum.title,
+                artist: editingAlbum.artist,
+                releaseDate: editingAlbum.releaseDate || "",
+                genres: editingAlbum.genres || [],
+                genre: editingAlbum.genre,
+                description: editingAlbum.description,
+                coverImage: editingAlbum.coverImage || "",
+                totalTracks: editingAlbum.totalTracks,
+                duration: editingAlbum.duration,
+                status: editingAlbum.status,
+                label: editingAlbum.label,
+                copyright: editingAlbum.copyright,
+                language: editingAlbum.language,
+                explicit: editingAlbum.explicit,
+                tags: editingAlbum.tags,
+              }
+            : undefined
+        }
+        loading={saving}
       />
 
-      {/* Confirm Dialog */}
       {ConfirmDialog}
     </div>
   );

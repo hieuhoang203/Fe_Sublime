@@ -178,28 +178,16 @@ export function MusicPlayerProvider({
     [currentSong?.id, setCurrentSong]
   );
 
-  // Sync play/pause with real HTML5 audio OR fallback mock timer (for demo songs without audioUrl)
+  // Sync play/pause with real HTML5 audio element
   useEffect(() => {
     const audio = audioRef.current;
-    if (currentSong?.audioUrl && audio) {
-      if (isPlaying) {
-        studioRef.current?.attachAudioElement(audio);
-        studioRef.current?.applyPreset(fxPreset, audio);
-        audio.play().catch(() => {});
-      } else {
-        audio.pause();
-      }
-      return;
-    }
-
-    // Fallback timer for songs that don't have a real MP3 URL yet
-    if (isPlaying && currentSong?.duration) {
-      const interval = setInterval(() => {
-        setCurrentTime((prev) =>
-          prev >= currentSong.duration ? 0 : prev + 1
-        );
-      }, 1000);
-      return () => clearInterval(interval);
+    if (!audio || !currentSong?.audioUrl) return;
+    if (isPlaying) {
+      studioRef.current?.attachAudioElement(audio);
+      studioRef.current?.applyPreset(fxPreset, audio);
+      audio.play().catch(() => {});
+    } else {
+      audio.pause();
     }
   }, [isPlaying, currentSong, fxPreset]);
 

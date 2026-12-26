@@ -1,6 +1,7 @@
 "use client";
 
-import React, { createContext, useContext, useState } from "react";
+import React, { createContext, useContext, useMemo } from "react";
+import { useAuth } from "@/contexts/auth-context";
 
 interface UserProfile {
   id: string;
@@ -16,28 +17,6 @@ interface ProfileContextType {
 
 const ProfileContext = createContext<ProfileContextType | undefined>(undefined);
 
-// Mock data for different user types
-const mockProfiles: Record<string, UserProfile> = {
-  admin: {
-    id: "1",
-    name: "Admin User",
-    email: "admin@sublime.com",
-    userType: "admin",
-  },
-  artist: {
-    id: "2",
-    name: "John Doe",
-    email: "john.doe@artist.com",
-    userType: "artist",
-  },
-  user: {
-    id: "3",
-    name: "Music Lover",
-    email: "user@music.com",
-    userType: "user",
-  },
-};
-
 export function ProfileProvider({
   children,
   userType = "user",
@@ -45,15 +24,33 @@ export function ProfileProvider({
   children: React.ReactNode;
   userType?: "admin" | "artist" | "user";
 }) {
-  const [profile, setProfile] = useState<UserProfile | null>(
-    mockProfiles[userType]
-  );
+  const { user } = useAuth();
+
+  const profile = useMemo<UserProfile | null>(() => {
+    if (!user) return null;
+    const roleLower = (user.role || userType).toLowerCase();
+    const normalizedType: "admin" | "artist" | "user" =
+      roleLower === "admin"
+        ? "admin"
+        : roleLower === "artist"
+        ? "artist"
+        : "user";
+    return {
+      id: user.id,
+      name:
+        user.stageName ||
+        `${user.firstName || ""} ${user.lastName || ""}`.trim() ||
+        user.email,
+      email: user.email,
+      userType: normalizedType,
+    };
+  }, [user, userType]);
 
   return (
     <ProfileContext.Provider
       value={{
         profile,
-        setProfile,
+        setProfile: () => {},
       }}
     >
       {children}

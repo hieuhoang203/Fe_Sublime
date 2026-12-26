@@ -1,26 +1,23 @@
 "use client";
 
 import * as React from "react";
-import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-  DialogDescription,
-  DialogFooter,
-} from "@/components/ui/dialog";
-import {
-  FormField,
-  FormInput,
-  FormTextarea,
-  FormSelect,
-  FormFileUpload,
-  FormSubmit,
-} from "@/components/ui/form";
+import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
-import { Music, Play, Users, Lock, Globe, Image } from "lucide-react";
+import { uploadToCloudinary } from "@/lib/cloudinary-upload";
+import { cn } from "@/lib/utils";
+import {
+  ListMusic,
+  ImagePlus,
+  Globe,
+  Users,
+  X,
+  Plus,
+  Tag,
+  Loader2,
+  Trash2,
+} from "lucide-react";
 
-interface PlaylistFormData {
+export interface PlaylistFormData {
   id?: string;
   name: string;
   description?: string;
@@ -33,15 +30,16 @@ interface PlaylistFormData {
 interface PlaylistFormProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  onSubmit: (data: PlaylistFormData) => void;
+  onSubmit: (data: PlaylistFormData) => void | Promise<void>;
   initialData?: Partial<PlaylistFormData>;
   loading?: boolean;
 }
 
-const privacyOptions = [
-  { value: "public", label: "Public", icon: Globe },
-  { value: "private", label: "Private", icon: Lock },
-];
+const FIELD_LABEL_CLASS =
+  "block text-[11px] font-bold uppercase tracking-wider text-[#b3b3b3]";
+
+const INPUT_BASE_CLASS =
+  "h-11 w-full rounded-lg bg-[#121212] border border-white/10 hover:border-white/25 focus:border-[#1ed760] focus:ring-1 focus:ring-[#1ed760] px-3.5 text-sm text-white placeholder:text-[#7a7a7a] transition-colors duration-150 focus:outline-none disabled:opacity-50";
 
 export function PlaylistForm({
   open,
@@ -53,302 +51,401 @@ export function PlaylistForm({
   const [formData, setFormData] = React.useState<PlaylistFormData>({
     name: "",
     description: "",
+    coverImage: "",
     isPublic: true,
     isCollaborative: false,
     tags: [],
-    ...initialData,
   });
-
-  const [errors, setErrors] = React.useState<Partial<PlaylistFormData>>({});
+  const [errors, setErrors] = React.useState<{ name?: string }>({});
   const [coverFile, setCoverFile] = React.useState<File | null>(null);
+  const [coverPreview, setCoverPreview] = React.useState<string>("");
+  const [uploadingCover, setUploadingCover] = React.useState(false);
+  const [uploadError, setUploadError] = React.useState<string | null>(null);
   const [tagInput, setTagInput] = React.useState("");
+  const fileInputRef = React.useRef<HTMLInputElement>(null);
 
   React.useEffect(() => {
-    if (initialData) {
-      setFormData({ ...formData, ...initialData });
-    }
-  }, [initialData]);
-
-  const validateForm = (): boolean => {
-    const newErrors: Partial<PlaylistFormData> = {};
-
-    if (!formData.name.trim()) {
-      newErrors.name = "Playlist name is required";
-    }
-
-    setErrors(newErrors);
-    return Object.keys(newErrors).length === 0;
-  };
-
-  const handleSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-
-    if (validateForm()) {
-      onSubmit({
-        ...formData,
-        coverImage: coverFile
-          ? URL.createObjectURL(coverFile)
-          : formData.coverImage,
+    if (open) {
+      setFormData({
+        id: initialData?.id,
+        name: initialData?.name || "",
+        description: initialData?.description || "",
+        coverImage: initialData?.coverImage || "",
+        isPublic:
+          initialData?.isPublic !== undefined ? initialData.isPublic : true,
+        isCollaborative: Boolean(initialData?.isCollaborative),
+        tags: initialData?.tags ? [...initialData.tags] : [],
       });
-    }
-  };
-
-  const handleInputChange = (
-    field: keyof PlaylistFormData,
-    value: string | boolean
-  ) => {
-    setFormData((prev) => ({ ...prev, [field]: value }));
-    if (errors[field]) {
-      setErrors((prev) => ({ ...prev, [field]: undefined }));
-    }
-  };
-
-  const handleCoverChange = (file: File | null) => {
-    setCoverFile(file);
-  };
-
-  const handleAddTag = () => {
-    if (tagInput.trim() && !formData.tags?.includes(tagInput.trim())) {
-      setFormData((prev) => ({
-        ...prev,
-        tags: [...(prev.tags || []), tagInput.trim()],
-      }));
+      setCoverFile(null);
+      setCoverPreview(initialData?.coverImage || "");
+      setErrors({});
+      setUploadError(null);
       setTagInput("");
     }
+  }, [open, initialData]);
+
+  const handleAddTag = () => {
+    const cleaned = tagInput.trim().toLowerCase();
+    if (!cleaned) return;
+    if (!formData.tags?.includes(cleaned)) {
+      setFormData((prev) => ({
+        ...prev,
+        tags: [...(prev.tags || []), cleaned],
+      }));
+    }
+    setTagInput("");
   };
 
   const handleRemoveTag = (tagToRemove: string) => {
     setFormData((prev) => ({
       ...prev,
-      tags: prev.tags?.filter((tag) => tag !== tagToRemove) || [],
+      tags: (prev.tags || []).filter((t) => t !== tagToRemove),
     }));
   };
 
-  const handleKeyPress = (e: React.KeyboardEvent) => {
-    if (e.key === "Enter") {
-      e.preventDefault();
-      handleAddTag();
+  const isBusy = loading || uploadingCover;
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!formData.name.trim()) {
+      setErrors({ name: "Playlist name is required" });
+      return;
     }
+
+    setUploadError(null);
+    let finalCoverUrl = formData.coverImage || "";
+    if (coverFile) {
+      setUploadingCover(true);
+      try {
+        const uploaded = await uploadToCloudinary(coverFile, "playlist-avatar");
+        finalCoverUrl = uploaded.url;
+      } catch (err) {
+        setUploadError(
+          err instanceof Error ? err.message : "Failed to upload cover image."
+        );
+        setUploadingCover(false);
+        return;
+      } finally {
+        setUploadingCover(false);
+      }
+    }
+
+    await onSubmit({
+      ...formData,
+      name: formData.name.trim(),
+      description: formData.description?.trim() || "",
+      coverImage: finalCoverUrl,
+    });
   };
 
+  const isEditing = Boolean(initialData?.id);
+
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-4xl max-h-[90vh] overflow-y-auto">
-        <DialogHeader>
-          <DialogTitle className="flex items-center gap-3">
-            <div className="w-10 h-10 bg-gradient-to-br from-spotify-green to-spotify-green-hover rounded-full flex items-center justify-center">
-              <Music className="h-5 w-5 text-black" />
+    <Dialog open={open} onOpenChange={(next) => !isBusy && onOpenChange(next)}>
+      <DialogContent className="max-w-2xl max-h-[90dvh] flex flex-col overflow-hidden p-0">
+        {/* Header */}
+        <div className="flex items-center justify-between gap-4 px-6 py-4 border-b border-white/[0.08] shrink-0">
+          <div className="flex items-center gap-3.5 min-w-0">
+            <div className="w-10 h-10 rounded-xl bg-[#1ed760]/15 border border-[#1ed760]/30 flex items-center justify-center shrink-0">
+              <ListMusic className="h-5 w-5 text-[#1ed760]" />
             </div>
-            {initialData?.id ? "Edit Playlist" : "Create New Playlist"}
-          </DialogTitle>
-          <DialogDescription>
-            {initialData?.id
-              ? "Update your playlist information and settings"
-              : "Create a new playlist to organize your favorite songs"}
-          </DialogDescription>
-        </DialogHeader>
+            <div className="min-w-0">
+              <h2 className="text-lg font-extrabold text-white tracking-tight truncate">
+                {isEditing ? "Edit Playlist" : "Create New Playlist"}
+              </h2>
+              <p className="text-xs text-[#b3b3b3] truncate">
+                {isEditing
+                  ? "Update playlist details and visibility."
+                  : "Organize your favorite Sublime tracks into a custom mix."}
+              </p>
+            </div>
+          </div>
 
-        <form onSubmit={handleSubmit} className="space-y-6 p-6 pt-0">
-          {/* Cover Image Section */}
-          <div className="flex items-center gap-6">
-            <div className="w-24 h-24 bg-spotify-light-gray rounded-lg flex items-center justify-center overflow-hidden">
-              {formData.coverImage ? (
-                <img
-                  src={formData.coverImage}
-                  alt="Playlist cover"
-                  className="w-full h-full object-cover"
+          <button
+            type="button"
+            disabled={isBusy}
+            onClick={() => onOpenChange(false)}
+            className="w-8 h-8 rounded-full text-[#b3b3b3] hover:text-white hover:bg-white/10 flex items-center justify-center transition-colors shrink-0"
+          >
+            <X className="h-4 w-4" />
+          </button>
+        </div>
+
+        {/* Body */}
+        <form
+          id="playlist-studio-form"
+          onSubmit={handleSubmit}
+          className="flex-1 overflow-y-auto px-6 py-5 space-y-5"
+        >
+          {uploadError && (
+            <div className="p-3 rounded-lg bg-[#f15e6c]/15 border border-[#f15e6c]/40 text-xs text-[#f15e6c]">
+              {uploadError}
+            </div>
+          )}
+
+          <div className="grid grid-cols-1 sm:grid-cols-12 gap-5 items-stretch">
+            {/* Cover */}
+            <div className="sm:col-span-4 flex flex-col space-y-1.5">
+              <span className={FIELD_LABEL_CLASS}>Cover Image</span>
+              <input
+                ref={fileInputRef}
+                type="file"
+                accept="image/*"
+                disabled={isBusy}
+                onChange={(e) => {
+                  const f = e.target.files?.[0];
+                  if (f) {
+                    setCoverFile(f);
+                    setCoverPreview(URL.createObjectURL(f));
+                  }
+                }}
+                className="hidden"
+              />
+              <div
+                role="button"
+                tabIndex={0}
+                onClick={() => !isBusy && fileInputRef.current?.click()}
+                className="group relative aspect-square w-full max-w-[200px] sm:max-w-none mx-auto rounded-xl border-2 border-dashed border-white/15 hover:border-[#1ed760] bg-[#121212] overflow-hidden cursor-pointer flex flex-col items-center justify-center transition-colors"
+              >
+                {coverPreview ? (
+                  <>
+                    <img
+                      src={coverPreview}
+                      alt="Playlist cover"
+                      className="w-full h-full object-cover"
+                    />
+                    <div className="absolute inset-0 bg-black/60 opacity-0 group-hover:opacity-100 transition-opacity flex flex-col items-center justify-center gap-1">
+                      <ImagePlus className="h-5 w-5 text-[#1ed760]" />
+                      <span className="text-xs font-bold text-white">Change</span>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setCoverFile(null);
+                        setCoverPreview("");
+                        setFormData((p) => ({ ...p, coverImage: "" }));
+                      }}
+                      className="absolute top-2 right-2 w-7 h-7 rounded-full bg-black/75 hover:bg-[#f15e6c] text-white flex items-center justify-center opacity-0 group-hover:opacity-100 transition-all"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </button>
+                  </>
+                ) : (
+                  <div className="text-center p-3 space-y-1.5">
+                    <ImagePlus className="h-6 w-6 text-[#b3b3b3] group-hover:text-[#1ed760] mx-auto transition-colors" />
+                    <p className="text-xs font-bold text-white">Upload Cover</p>
+                  </div>
+                )}
+              </div>
+            </div>
+
+            {/* Name & Description */}
+            <div className="sm:col-span-8 flex flex-col justify-between gap-4">
+              <div className="space-y-1.5">
+                <label className={FIELD_LABEL_CLASS}>
+                  Playlist Name <span className="text-[#f15e6c]">*</span>
+                </label>
+                <input
+                  type="text"
+                  placeholder="e.g. Late Night Coding"
+                  value={formData.name}
+                  onChange={(e) => {
+                    setFormData((p) => ({ ...p, name: e.target.value }));
+                    if (errors.name) setErrors({});
+                  }}
+                  disabled={isBusy}
+                  className={cn(
+                    INPUT_BASE_CLASS,
+                    errors.name && "border-[#f15e6c]"
+                  )}
                 />
-              ) : (
-                <Music className="h-8 w-8 text-spotify-text-gray" />
-              )}
-            </div>
-            <div className="flex-1">
-              <FormField label="Playlist Cover">
-                <FormFileUpload accept="image/*" onChange={handleCoverChange}>
-                  <div className="flex items-center gap-2 text-spotify-text-gray">
-                    <Image className="h-4 w-4" />
-                    <span className="text-sm">Upload cover image</span>
-                  </div>
-                </FormFileUpload>
-              </FormField>
+                {errors.name && (
+                  <p className="text-xs text-[#f15e6c]">{errors.name}</p>
+                )}
+              </div>
+
+              <div className="space-y-1.5 flex-1 flex flex-col">
+                <label className={FIELD_LABEL_CLASS}>Description</label>
+                <textarea
+                  rows={3}
+                  placeholder="Add an optional description..."
+                  value={formData.description || ""}
+                  onChange={(e) =>
+                    setFormData((p) => ({ ...p, description: e.target.value }))
+                  }
+                  disabled={isBusy}
+                  className="w-full flex-1 rounded-lg bg-[#121212] border border-white/10 hover:border-white/25 focus:border-[#1ed760] focus:ring-1 focus:ring-[#1ed760] px-3.5 py-2.5 text-sm text-white placeholder:text-[#7a7a7a] transition-colors focus:outline-none resize-none"
+                />
+              </div>
             </div>
           </div>
 
-          {/* Basic Information */}
-          <div className="space-y-4">
-            <FormField label="Playlist Name" required error={errors.name}>
-              <FormInput
-                placeholder="Enter playlist name"
-                value={formData.name}
-                onChange={(value) => handleInputChange("name", value)}
-              />
-            </FormField>
-
-            <FormField label="Description">
-              <FormTextarea
-                placeholder="Describe your playlist..."
-                value={formData.description || ""}
-                onChange={(value) => handleInputChange("description", value)}
-                rows={3}
-              />
-            </FormField>
-          </div>
-
-          {/* Privacy Settings */}
-          <div className="space-y-4">
-            <h4 className="text-white font-medium">Privacy Settings</h4>
-
-            <div className="space-y-3">
-              <div className="flex items-center justify-between p-3 bg-spotify-light-gray/50 rounded-lg group hover:bg-spotify-light-gray/70 transition-colors duration-200">
-                <div className="flex items-center gap-3">
-                  <Globe className="h-5 w-5 text-spotify-text-gray group-hover:text-spotify-green transition-colors duration-200" />
-                  <div>
-                    <p className="text-white font-medium group-hover:text-spotify-green transition-colors duration-200">
-                      Make Public
-                    </p>
-                    <p className="text-spotify-text-gray text-sm group-hover:text-white transition-colors duration-200">
-                      Anyone can find and play this playlist
-                    </p>
-                  </div>
-                </div>
-                <label className="cursor-pointer">
-                  <input
-                    type="checkbox"
-                    checked={formData.isPublic}
-                    onChange={(e) =>
-                      handleInputChange("isPublic", e.target.checked)
-                    }
-                    className="sr-only"
-                  />
-                  <div
-                    className={`w-5 h-5 rounded-md border-2 transition-all duration-200 flex items-center justify-center hover:scale-105 ${
-                      formData.isPublic
-                        ? "bg-spotify-green border-spotify-green shadow-lg shadow-spotify-green/30"
-                        : "bg-spotify-light-gray border-spotify-light-gray hover:border-spotify-green/50"
-                    }`}
-                  >
-                    {formData.isPublic && (
-                      <svg
-                        className="w-3 h-3 text-black"
-                        fill="currentColor"
-                        viewBox="0 0 20 20"
-                      >
-                        <path
-                          fillRule="evenodd"
-                          d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z"
-                          clipRule="evenodd"
-                        />
-                      </svg>
-                    )}
-                  </div>
-                </label>
+          {/* Privacy Toggles (Symmetrical 2-col) */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div
+              role="switch"
+              aria-checked={formData.isPublic}
+              tabIndex={0}
+              onClick={() =>
+                !isBusy &&
+                setFormData((p) => ({ ...p, isPublic: !p.isPublic }))
+              }
+              className="h-12 px-3.5 rounded-lg bg-[#121212] border border-white/10 hover:border-white/25 flex items-center justify-between gap-3 cursor-pointer transition-colors"
+            >
+              <div className="flex items-center gap-2.5 min-w-0">
+                <Globe
+                  className={cn(
+                    "h-4 w-4 shrink-0",
+                    formData.isPublic ? "text-[#1ed760]" : "text-[#7a7a7a]"
+                  )}
+                />
+                <span className="text-sm font-medium text-white truncate">
+                  Public Playlist
+                </span>
               </div>
+              <span
+                className={cn(
+                  "relative inline-flex h-5 w-9 shrink-0 rounded-full transition-colors",
+                  formData.isPublic ? "bg-[#1ed760]" : "bg-[#3a3a3a]"
+                )}
+              >
+                <span
+                  className={cn(
+                    "inline-block h-4 w-4 rounded-full bg-white shadow transform transition-transform mt-0.5",
+                    formData.isPublic ? "translate-x-[18px]" : "translate-x-0.5"
+                  )}
+                />
+              </span>
+            </div>
 
-              <div className="flex items-center justify-between p-3 bg-spotify-light-gray/50 rounded-lg group hover:bg-spotify-light-gray/70 transition-colors duration-200">
-                <div className="flex items-center gap-3">
-                  <Users className="h-5 w-5 text-spotify-text-gray group-hover:text-spotify-green transition-colors duration-200" />
-                  <div>
-                    <p className="text-white font-medium group-hover:text-spotify-green transition-colors duration-200">
-                      Collaborative
-                    </p>
-                    <p className="text-spotify-text-gray text-sm group-hover:text-white transition-colors duration-200">
-                      Let others add songs to this playlist
-                    </p>
-                  </div>
-                </div>
-                <label className="cursor-pointer">
-                  <input
-                    type="checkbox"
-                    checked={formData.isCollaborative}
-                    onChange={(e) =>
-                      handleInputChange("isCollaborative", e.target.checked)
-                    }
-                    className="sr-only"
-                  />
-                  <div
-                    className={`w-5 h-5 rounded-md border-2 transition-all duration-200 flex items-center justify-center hover:scale-105 ${
-                      formData.isCollaborative
-                        ? "bg-spotify-green border-spotify-green shadow-lg shadow-spotify-green/30"
-                        : "bg-spotify-light-gray border-spotify-light-gray hover:border-spotify-green/50"
-                    }`}
-                  >
-                    {formData.isCollaborative && (
-                      <svg
-                        className="w-3 h-3 text-black"
-                        fill="currentColor"
-                        viewBox="0 0 20 20"
-                      >
-                        <path
-                          fillRule="evenodd"
-                          d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z"
-                          clipRule="evenodd"
-                        />
-                      </svg>
-                    )}
-                  </div>
-                </label>
+            <div
+              role="switch"
+              aria-checked={formData.isCollaborative}
+              tabIndex={0}
+              onClick={() =>
+                !isBusy &&
+                setFormData((p) => ({
+                  ...p,
+                  isCollaborative: !p.isCollaborative,
+                }))
+              }
+              className="h-12 px-3.5 rounded-lg bg-[#121212] border border-white/10 hover:border-white/25 flex items-center justify-between gap-3 cursor-pointer transition-colors"
+            >
+              <div className="flex items-center gap-2.5 min-w-0">
+                <Users
+                  className={cn(
+                    "h-4 w-4 shrink-0",
+                    formData.isCollaborative ? "text-[#1ed760]" : "text-[#7a7a7a]"
+                  )}
+                />
+                <span className="text-sm font-medium text-white truncate">
+                  Collaborative
+                </span>
               </div>
+              <span
+                className={cn(
+                  "relative inline-flex h-5 w-9 shrink-0 rounded-full transition-colors",
+                  formData.isCollaborative ? "bg-[#1ed760]" : "bg-[#3a3a3a]"
+                )}
+              >
+                <span
+                  className={cn(
+                    "inline-block h-4 w-4 rounded-full bg-white shadow transform transition-transform mt-0.5",
+                    formData.isCollaborative
+                      ? "translate-x-[18px]"
+                      : "translate-x-0.5"
+                  )}
+                />
+              </span>
             </div>
           </div>
 
           {/* Tags */}
-          <div className="space-y-4">
-            <FormField label="Tags">
-              <div className="space-y-2">
-                <div className="flex gap-2">
-                  <input
-                    placeholder="Add a tag..."
-                    value={tagInput}
-                    onChange={(e) => setTagInput(e.target.value)}
-                    onKeyPress={handleKeyPress}
-                    className="flex w-full rounded-md border border-spotify-light-gray bg-spotify-light-gray px-3 py-2 text-sm text-white placeholder:text-spotify-text-gray focus:border-spotify-green focus:ring-2 focus:ring-spotify-green/20 focus:outline-none disabled:cursor-not-allowed disabled:opacity-50"
-                  />
-                  <Button
-                    type="button"
-                    variant="spotifySecondary"
-                    onClick={handleAddTag}
-                    disabled={!tagInput.trim()}
-                  >
-                    Add
-                  </Button>
-                </div>
-                {formData.tags && formData.tags.length > 0 && (
-                  <div className="flex flex-wrap gap-2">
-                    {formData.tags.map((tag, index) => (
-                      <span
-                        key={index}
-                        className="px-2 py-1 bg-spotify-light-gray text-white text-sm rounded-full flex items-center gap-1"
-                      >
-                        {tag}
-                        <button
-                          type="button"
-                          onClick={() => handleRemoveTag(tag)}
-                          className="ml-1 text-spotify-text-gray hover:text-white"
-                        >
-                          ×
-                        </button>
-                      </span>
-                    ))}
-                  </div>
-                )}
+          <div className="space-y-1.5">
+            <label className={FIELD_LABEL_CLASS}>Tags</label>
+            <div className="flex items-center gap-2">
+              <div className="relative flex-1">
+                <Tag className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-[#7a7a7a]" />
+                <input
+                  type="text"
+                  placeholder="Type tag & press Enter..."
+                  value={tagInput}
+                  onChange={(e) => setTagInput(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter") {
+                      e.preventDefault();
+                      handleAddTag();
+                    }
+                  }}
+                  disabled={isBusy}
+                  className={cn(INPUT_BASE_CLASS, "pl-10")}
+                />
               </div>
-            </FormField>
+              <button
+                type="button"
+                onClick={handleAddTag}
+                disabled={!tagInput.trim() || isBusy}
+                className="h-11 px-3.5 rounded-lg bg-[#242424] hover:bg-[#2f2f2f] disabled:opacity-40 border border-white/10 text-xs font-bold text-white flex items-center gap-1 transition-colors shrink-0"
+              >
+                <Plus className="h-3.5 w-3.5" />
+                Add
+              </button>
+            </div>
+            {formData.tags && formData.tags.length > 0 && (
+              <div className="flex flex-wrap gap-1.5 pt-1">
+                {formData.tags.map((tag) => (
+                  <span
+                    key={tag}
+                    className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-white/[0.08] border border-white/10 text-xs text-white"
+                  >
+                    #{tag}
+                    <button
+                      type="button"
+                      onClick={() => handleRemoveTag(tag)}
+                      className="text-[#b3b3b3] hover:text-white"
+                    >
+                      <X className="h-3 w-3" />
+                    </button>
+                  </span>
+                ))}
+              </div>
+            )}
           </div>
-
-          <DialogFooter>
-            <Button
-              type="button"
-              variant="ghost"
-              onClick={() => onOpenChange(false)}
-              className="text-spotify-text-gray hover:text-white"
-            >
-              Cancel
-            </Button>
-            <FormSubmit loading={loading}>
-              {initialData?.id ? "Update Playlist" : "Create Playlist"}
-            </FormSubmit>
-          </DialogFooter>
         </form>
+
+        {/* Footer */}
+        <div className="flex items-center justify-end gap-2.5 px-6 py-4 border-t border-white/[0.08] bg-[#181818] shrink-0">
+          <Button
+            type="button"
+            variant="spotifySecondary"
+            size="sm"
+            disabled={isBusy}
+            onClick={() => onOpenChange(false)}
+            className="h-10 px-5"
+          >
+            Cancel
+          </Button>
+          <Button
+            type="submit"
+            form="playlist-studio-form"
+            variant="spotify"
+            size="sm"
+            disabled={isBusy}
+            className="h-10 px-6"
+          >
+            {isBusy ? (
+              <span className="flex items-center gap-2">
+                <Loader2 className="h-4 w-4 animate-spin" />
+                {uploadingCover ? "Uploading..." : "Saving..."}
+              </span>
+            ) : isEditing ? (
+              "Save Changes"
+            ) : (
+              "Create Playlist"
+            )}
+          </Button>
+        </div>
       </DialogContent>
     </Dialog>
   );

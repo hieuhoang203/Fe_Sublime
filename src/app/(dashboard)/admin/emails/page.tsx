@@ -51,7 +51,7 @@ const EMAIL_PRESETS = [
 
 export default function AdminEmailsPage() {
   const [selectedPreset, setSelectedPreset] = useState("announcement");
-  const [to, setTo] = useState("hieuhv203@gmail.com");
+  const [to, setTo] = useState("");
   const [subject, setSubject] = useState(EMAIL_PRESETS[0].subject);
   const [badge, setBadge] = useState(EMAIL_PRESETS[0].badge);
   const [headline, setHeadline] = useState(EMAIL_PRESETS[0].headline);

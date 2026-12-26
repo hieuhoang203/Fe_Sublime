@@ -230,7 +230,12 @@ const AUTH = {
   },
 };
 
-export type MediaUploadType = "song" | "song-avatar" | "user-avatar";
+export type MediaUploadType =
+  | "song"
+  | "song-avatar"
+  | "album-avatar"
+  | "playlist-avatar"
+  | "user-avatar";
 
 const MEDIA = {
   getUploadSignature: async (mediaType: MediaUploadType) => {
@@ -375,7 +380,159 @@ export interface SoundDnaPayload {
   likedCount: number;
   recentPlaysCount: number;
   followingCount: number;
+  peakListeningHour?: string | null;
+  totalListeningMinutes?: number;
   topGenres: Record<string, number>;
+}
+
+export interface AlbumItem {
+  id: string;
+  title: string;
+  name?: string;
+  artistId?: string | null;
+  artist: string;
+  coverImage?: string | null;
+  avatar?: string | null;
+  releaseDate?: string | null;
+  genres: string[];
+  genre: string;
+  description?: string;
+  totalTracks: number;
+  durationSeconds?: number;
+  duration: string;
+  status: "draft" | "published" | "archived";
+  statusCode?: number;
+  label?: string;
+  copyright?: string;
+  language?: string;
+  explicit?: boolean;
+  tags?: string[];
+  plays: number;
+  createdDate?: string;
+  updatedDate?: string;
+}
+
+export interface AlbumPayload {
+  title: string;
+  artist?: string;
+  artistId?: string;
+  releaseDate?: string;
+  genres?: string[];
+  genre?: string;
+  description?: string;
+  coverImage?: string;
+  totalTracks?: number;
+  duration?: string;
+  status?: "draft" | "published" | "archived";
+  label?: string;
+  copyright?: string;
+  language?: string;
+  explicit?: boolean;
+  tags?: string[];
+}
+
+export interface PlaylistSongItem {
+  id: string;
+  title: string;
+  name: string;
+  artist: string;
+  artistId?: string | null;
+  album: string;
+  duration: number;
+  audioUrl?: string;
+  coverUrl?: string | null;
+  genre?: string | null;
+  lyrics?: string | null;
+  releaseDate?: string | null;
+  addedAt?: string;
+  isLiked?: boolean;
+}
+
+export interface PlaylistItem {
+  id: string;
+  name: string;
+  description?: string;
+  coverImage?: string | null;
+  avatar?: string | null;
+  isPublic: boolean;
+  isCollaborative: boolean;
+  tags?: string[];
+  songCount: number;
+  durationSeconds?: number;
+  duration: string;
+  ownerId?: string | null;
+  owner: string;
+  isOwner?: boolean;
+  createdAt?: string;
+  updatedAt?: string;
+  songs?: PlaylistSongItem[];
+}
+
+export interface PlaylistPayload {
+  name: string;
+  description?: string;
+  coverImage?: string;
+  isPublic?: boolean;
+  isCollaborative?: boolean;
+  tags?: string[];
+}
+
+export interface UserLibraryPayload {
+  playlists: Array<{
+    id: string;
+    name: string;
+    description?: string;
+    coverImage?: string | null;
+    isPublic: boolean;
+    songCount: number;
+    createdAt?: string;
+  }>;
+  artists: Array<{
+    id: string;
+    name: string;
+    avatar?: string | null;
+    followers: number;
+  }>;
+  albums: Array<{
+    id: string;
+    name: string;
+    artist: string;
+    coverImage?: string | null;
+    releaseDate?: string | null;
+    totalTracks: number;
+  }>;
+  songs: SongItem[];
+}
+
+export interface ArtistAnalyticsPayload {
+  totalPlays: number;
+  followers: number;
+  totalLikes: number;
+  totalSongs: number;
+  publishedSongs: number;
+  pendingSongs: number;
+  totalAlbums: number;
+  monthlyData: Array<{
+    month: string;
+    yearMonth: string;
+    plays: number;
+  }>;
+  topSongs: Array<{
+    id: string;
+    title: string;
+    avatar?: string | null;
+    audioUrl?: string;
+    duration: number;
+    status: number;
+    plays: number;
+    likes: number;
+  }>;
+  listeningHours: Array<{
+    label: string;
+    plays: number;
+    percentage: number;
+  }>;
+  genreBreakdown: Record<string, number>;
 }
 
 const INTERACTION = {
@@ -430,11 +587,35 @@ const INTERACTION = {
     const res = await axiosHelper().get<ApiResponse<SoundDnaPayload>>("/api/user/sound-dna");
     return res.data;
   },
+  getLibrary: async () => {
+    const res = await axiosHelper().get<ApiResponse<UserLibraryPayload>>("/api/user/library");
+    return res.data;
+  },
   updateProfile: async (payload: Partial<AuthUser> & { avatar?: string }) => {
     const res = await axiosHelper().put<ApiResponse<AuthUser>>("/api/user/profile", payload);
     return res.data;
   },
 };
+
+export interface NotificationItem {
+  id: string;
+  type: string;
+  title: string;
+  message: string;
+  link: string;
+  imageUrl?: string | null;
+  isRead: boolean;
+  createdDate?: string;
+  actorId?: string | null;
+  actorName?: string;
+  actorAvatar?: string | null;
+}
+
+export interface NotificationsPayload {
+  items: NotificationItem[];
+  unreadCount: number;
+  fcmReady?: boolean;
+}
 
 export interface AdminEmailPayload {
   to: string;
@@ -457,10 +638,137 @@ const ADMIN_EMAIL = {
 };
 
 const USER = ADMIN_USER;
-const ALBUM = {};
-const ARTIST = {};
-const PLAYLIST = {};
-const PLAYLIST_SONG = {};
+
+const ALBUM = {
+  getPublic: async () => {
+    const res = await axiosHelper().get<ApiResponse<AlbumItem[]>>("/api/albums");
+    return res.data;
+  },
+  getMyAlbums: async () => {
+    const res = await axiosHelper().get<ApiResponse<AlbumItem[]>>("/api/artist/albums/my");
+    return res.data;
+  },
+  createByArtist: async (data: AlbumPayload) => {
+    const res = await axiosHelper().post<ApiResponse<AlbumItem>>("/api/artist/albums", data);
+    return res.data;
+  },
+  updateByArtist: async (id: string, data: Partial<AlbumPayload>) => {
+    const res = await axiosHelper().put<ApiResponse<AlbumItem>>(`/api/artist/albums/${id}`, data);
+    return res.data;
+  },
+  deleteByArtist: async (id: string) => {
+    const res = await axiosHelper().delete<ApiResponse<string>>(`/api/artist/albums/${id}`);
+    return res.data;
+  },
+  getAllForAdmin: async () => {
+    const res = await axiosHelper().get<ApiResponse<AlbumItem[]>>("/api/admin/albums");
+    return res.data;
+  },
+  createByAdmin: async (data: AlbumPayload) => {
+    const res = await axiosHelper().post<ApiResponse<AlbumItem>>("/api/admin/albums", data);
+    return res.data;
+  },
+  updateByAdmin: async (id: string, data: Partial<AlbumPayload>) => {
+    const res = await axiosHelper().put<ApiResponse<AlbumItem>>(`/api/admin/albums/${id}`, data);
+    return res.data;
+  },
+  updateStatusByAdmin: async (id: string, status: "draft" | "published" | "archived") => {
+    const res = await axiosHelper().patch<ApiResponse<AlbumItem>>(
+      `/api/admin/albums/${id}/status?status=${status}`
+    );
+    return res.data;
+  },
+  deleteByAdmin: async (id: string) => {
+    const res = await axiosHelper().delete<ApiResponse<string>>(`/api/admin/albums/${id}`);
+    return res.data;
+  },
+};
+
+const ARTIST = {
+  getAnalytics: async () => {
+    const res = await axiosHelper().get<ApiResponse<ArtistAnalyticsPayload>>("/api/artist/analytics");
+    return res.data;
+  },
+};
+
+const PLAYLIST = {
+  getMyPlaylists: async () => {
+    const res = await axiosHelper().get<ApiResponse<PlaylistItem[]>>("/api/user/playlists");
+    return res.data;
+  },
+  getDetail: async (id: string) => {
+    const res = await axiosHelper().get<ApiResponse<PlaylistItem>>(`/api/playlists/${id}`);
+    return res.data;
+  },
+  create: async (data: PlaylistPayload) => {
+    const res = await axiosHelper().post<ApiResponse<PlaylistItem>>("/api/user/playlists", data);
+    return res.data;
+  },
+  update: async (id: string, data: Partial<PlaylistPayload>) => {
+    const res = await axiosHelper().put<ApiResponse<PlaylistItem>>(`/api/user/playlists/${id}`, data);
+    return res.data;
+  },
+  delete: async (id: string) => {
+    const res = await axiosHelper().delete<ApiResponse<string>>(`/api/user/playlists/${id}`);
+    return res.data;
+  },
+};
+
+const PLAYLIST_SONG = {
+  add: async (playlistId: string, songId: string) => {
+    const res = await axiosHelper().post<ApiResponse<PlaylistItem>>(
+      `/api/user/playlists/${playlistId}/songs`,
+      { songId }
+    );
+    return res.data;
+  },
+  remove: async (playlistId: string, songId: string) => {
+    const res = await axiosHelper().delete<ApiResponse<PlaylistItem>>(
+      `/api/user/playlists/${playlistId}/songs/${songId}`
+    );
+    return res.data;
+  },
+};
+
+const NOTIFICATION = {
+  getAll: async () => {
+    const res = await axiosHelper().get<ApiResponse<NotificationsPayload>>(
+      "/api/notifications"
+    );
+    return res.data;
+  },
+  markAsRead: async (id: string) => {
+    const res = await axiosHelper().patch<ApiResponse<NotificationItem>>(
+      `/api/notifications/${id}/read`
+    );
+    return res.data;
+  },
+  markAllAsRead: async () => {
+    const res = await axiosHelper().patch<ApiResponse<{ updated: number }>>(
+      "/api/notifications/read-all"
+    );
+    return res.data;
+  },
+  delete: async (id: string) => {
+    const res = await axiosHelper().delete<ApiResponse<string>>(
+      `/api/notifications/${id}`
+    );
+    return res.data;
+  },
+  registerFcmToken: async (token: string, deviceInfo?: string) => {
+    const res = await axiosHelper().post<
+      ApiResponse<{ registered: boolean; fcmReady: boolean }>
+    >("/api/notifications/fcm-token", { token, deviceInfo });
+    return res.data;
+  },
+  unregisterFcmToken: async (token: string) => {
+    const res = await axiosHelper().delete<ApiResponse<{ removed: boolean }>>(
+      "/api/notifications/fcm-token",
+      { data: { token } }
+    );
+    return res.data;
+  },
+};
 
 export const AXIOS_API = {
   AUTH,
@@ -470,6 +778,7 @@ export const AXIOS_API = {
   ADMIN_EMAIL,
   SONG,
   INTERACTION,
+  NOTIFICATION,
   USER,
   ALBUM,
   ARTIST,

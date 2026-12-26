@@ -40,14 +40,8 @@ export const songFilterConfig: FilterConfig = {
     {
       key: "artist",
       label: "Artist",
-      type: "select",
-      options: [
-        { value: "", label: "All Artists" },
-        { value: "John Doe", label: "John Doe" },
-        { value: "Jane Smith", label: "Jane Smith" },
-        { value: "Mike Johnson", label: "Mike Johnson" },
-        { value: "Sarah Wilson", label: "Sarah Wilson" },
-      ],
+      type: "text",
+      placeholder: "Filter by artist name...",
     },
     {
       key: "dateFrom",
@@ -190,14 +184,8 @@ export const albumFilterConfig: FilterConfig = {
     {
       key: "artist",
       label: "Artist",
-      type: "select",
-      options: [
-        { value: "", label: "All Artists" },
-        { value: "John Doe", label: "John Doe" },
-        { value: "Jane Smith", label: "Jane Smith" },
-        { value: "Mike Johnson", label: "Mike Johnson" },
-        { value: "Sarah Wilson", label: "Sarah Wilson" },
-      ],
+      type: "text",
+      placeholder: "Filter by artist name...",
     },
     {
       key: "dateFrom",
