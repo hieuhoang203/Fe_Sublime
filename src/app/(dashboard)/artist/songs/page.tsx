@@ -446,7 +446,7 @@ export default function ArtistSongs() {
                   <button
                     type="button"
                     onClick={() => {
-                      const playableList = filteredSongs.map((item) => ({
+                      const playableList = filtered.map((item) => ({
                         id: item.id,
                         title: item.name,
                         artist: item.artistName,

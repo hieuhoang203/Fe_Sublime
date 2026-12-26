@@ -55,7 +55,7 @@ export default function AlbumDetailPage() {
         if (res.result?.status && res.data) {
           setAlbum(res.data);
         } else {
-          setError(res.result?.message || "Album not found.");
+          setError(res.result?.responseMessage || "Album not found.");
         }
       })
       .catch(() => {
