@@ -1,20 +1,7 @@
 "use client";
 
 import React, { createContext, useContext, useState, ReactNode } from "react";
-
-interface Song {
-  id: string;
-  title: string;
-  artist: string;
-  album: string;
-  duration: number;
-  coverUrl?: string;
-  isLiked?: boolean;
-  releaseDate?: string;
-  genre?: string;
-  playCount?: number;
-  lyrics?: string;
-}
+import type { Song } from "@/contexts/music-player-context";
 
 interface SongDrawerContextType {
   isOpen: boolean;

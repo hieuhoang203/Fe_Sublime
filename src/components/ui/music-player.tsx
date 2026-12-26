@@ -24,22 +24,9 @@ import {
   RotateCcw,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { useMusicPlayer } from "@/contexts/music-player-context";
+import { useMusicPlayer, type Song } from "@/contexts/music-player-context";
 import { AudioFxPreset } from "@/lib/audio-studio";
-import { ArtistCredit } from "@/api/api.service";
 import { ArtistLinks } from "@/components/ui/artist-links";
-
-interface Song {
-  id: string;
-  title: string;
-  artist: string;
-  artists?: ArtistCredit[];
-  album: string;
-  duration: number;
-  audioUrl?: string;
-  coverUrl?: string;
-  isLiked?: boolean;
-}
 
 interface MusicPlayerProps {
   currentSong?: Song;
