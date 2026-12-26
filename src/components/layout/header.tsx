@@ -40,7 +40,7 @@ export function Header({ userType }: HeaderProps) {
 
   const desktopDownloadUrl =
     process.env.NEXT_PUBLIC_DESKTOP_DOWNLOAD_URL ||
-    "https://github.com/hieuhoang203/Fe_Sublime/releases/latest";
+    "https://github.com/hieuhoang203/Fe_Sublime/releases/latest/download/Sublime-Setup-1.0.0.exe";
 
   useEffect(() => {
     if (typeof window !== "undefined") {
@@ -187,8 +187,7 @@ export function Header({ userType }: HeaderProps) {
         {!isDesktopApp && (
           <a
             href={desktopDownloadUrl}
-            target="_blank"
-            rel="noopener noreferrer"
+            download="Sublime-Setup-1.0.0.exe"
             title="Download Sublime for Windows (.exe)"
             className="hidden md:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold text-[#b3b3b3] hover:text-white hover:scale-105 transition-all whitespace-nowrap"
           >
