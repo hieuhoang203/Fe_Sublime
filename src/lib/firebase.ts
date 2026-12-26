@@ -10,35 +10,29 @@ import {
 } from "firebase/messaging";
 
 export const firebaseConfig = {
-  apiKey:
-    process.env.NEXT_PUBLIC_FIREBASE_API_KEY ||
-    "AIzaSyBZW44tsCBTtiKJAZ61lRVCqMBLqrVPlzc",
-  authDomain:
-    process.env.NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN ||
-    "sublime-b8032.firebaseapp.com",
-  projectId:
-    process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID || "sublime-b8032",
-  storageBucket:
-    process.env.NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET ||
-    "sublime-b8032.firebasestorage.app",
-  messagingSenderId:
-    process.env.NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID || "338811831294",
-  appId:
-    process.env.NEXT_PUBLIC_FIREBASE_APP_ID ||
-    "1:338811831294:web:ac9840745f8d29384336af",
-  measurementId:
-    process.env.NEXT_PUBLIC_FIREBASE_MEASUREMENT_ID || "G-RJH66HB3B7",
+  apiKey: process.env.NEXT_PUBLIC_FIREBASE_API_KEY || "",
+  authDomain: process.env.NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN || "",
+  projectId: process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID || "",
+  storageBucket: process.env.NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET || "",
+  messagingSenderId: process.env.NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID || "",
+  appId: process.env.NEXT_PUBLIC_FIREBASE_APP_ID || "",
+  measurementId: process.env.NEXT_PUBLIC_FIREBASE_MEASUREMENT_ID || "",
 };
 
 export const FIREBASE_VAPID_KEY =
-  process.env.NEXT_PUBLIC_FIREBASE_VAPID_KEY ||
-  "BN62woMkEe7laSTYuJzGO07ESxEqpzFni_lPXlWg_872YJmJCEPPH9FKKQvIv9vDw1vMSWJk-9fIcxhQB_OtMoM";
+  process.env.NEXT_PUBLIC_FIREBASE_VAPID_KEY || "";
+
+export function isFirebaseConfigured(): boolean {
+  return Boolean(
+    firebaseConfig.apiKey && firebaseConfig.projectId && firebaseConfig.appId
+  );
+}
 
 let firebaseAppInstance: FirebaseApp | null = null;
 let analyticsInitialized = false;
 
 export function getFirebaseApp(): FirebaseApp | null {
-  if (typeof window === "undefined") return null;
+  if (typeof window === "undefined" || !isFirebaseConfigured()) return null;
   if (!firebaseAppInstance) {
     firebaseAppInstance = getApps().length
       ? getApp()
@@ -58,7 +52,7 @@ export function getFirebaseApp(): FirebaseApp | null {
 }
 
 export async function getFirebaseMessaging(): Promise<Messaging | null> {
-  if (typeof window === "undefined") return null;
+  if (typeof window === "undefined" || !isFirebaseConfigured()) return null;
   const supported = await isMessagingSupported().catch(() => false);
   if (!supported) return null;
   const app = getFirebaseApp();
@@ -68,8 +62,16 @@ export async function getFirebaseMessaging(): Promise<Messaging | null> {
 
 export async function requestFcmToken(
   promptPermission = false
-): Promise<{ token: string | null; permission: NotificationPermission | "unsupported" }> {
-  if (typeof window === "undefined" || !("Notification" in window)) {
+): Promise<{
+  token: string | null;
+  permission: NotificationPermission | "unsupported";
+}> {
+  if (
+    typeof window === "undefined" ||
+    !("Notification" in window) ||
+    !isFirebaseConfigured() ||
+    !FIREBASE_VAPID_KEY
+  ) {
     return { token: null, permission: "unsupported" };
   }
 
@@ -90,9 +92,9 @@ export async function requestFcmToken(
   try {
     let swReg: ServiceWorkerRegistration | undefined;
     if ("serviceWorker" in navigator) {
-      swReg = await navigator.serviceWorker.register(
-        "/firebase-messaging-sw.js"
-      );
+      swReg = await navigator.serviceWorker.register("/api/firebase-sw", {
+        scope: "/",
+      });
       await navigator.serviceWorker.ready;
     }
 
