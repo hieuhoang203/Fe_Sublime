@@ -10,21 +10,21 @@ interface LogoProps {
 }
 
 const sizeClasses = {
-  sm: "w-7 h-7",
-  md: "w-8 h-8",
-  lg: "w-10 h-10",
-  xl: "w-12 h-12",
-  "2xl": "w-14 h-14",
-  "3xl": "w-16 h-16",
+  sm: "w-7 h-7 rounded-md",
+  md: "w-9 h-9 rounded-lg",
+  lg: "w-11 h-11 rounded-lg",
+  xl: "w-[52px] h-[52px] rounded-xl",
+  "2xl": "w-16 h-16 rounded-xl",
+  "3xl": "w-20 h-20 rounded-2xl",
 };
 
 const iconPixels = {
-  sm: 18,
-  md: 22,
-  lg: 26,
-  xl: 32,
-  "2xl": 38,
-  "3xl": 44,
+  sm: 28,
+  md: 36,
+  lg: 44,
+  xl: 52,
+  "2xl": 64,
+  "3xl": 80,
 };
 
 const textSizeClasses = {
@@ -42,16 +42,16 @@ export function Logo({ size = "md", showText = true, className }: LogoProps) {
     <div className={cn("flex items-center gap-2.5 select-none", className)}>
       <div
         className={cn(
-          "bg-[#1ed760] rounded-full flex items-center justify-center shrink-0 transition-transform duration-150 hover:scale-105",
+          "overflow-hidden shrink-0 ring-1 ring-white/15 shadow-md transition-transform duration-150 hover:scale-105",
           sizeClasses[size]
         )}
       >
         <Image
-          src="/logo.png"
+          src="/sublime-logo.png"
           alt="Sublime Logo"
           width={px}
           height={px}
-          className="object-contain"
+          className="w-full h-full object-cover"
           quality={100}
           priority
         />

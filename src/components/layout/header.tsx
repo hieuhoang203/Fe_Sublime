@@ -14,6 +14,7 @@ import {
   ShieldCheck,
   Headphones,
   Menu,
+  Download,
 } from "lucide-react";
 import { useAuth } from "@/contexts/auth-context";
 import { useSidebar } from "@/contexts/sidebar-context";
@@ -34,7 +35,21 @@ export function Header({ userType }: HeaderProps) {
   const pathname = usePathname();
   const [query, setQuery] = useState("");
   const [menuOpen, setMenuOpen] = useState(false);
+  const [isDesktopApp, setIsDesktopApp] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
+
+  const desktopDownloadUrl =
+    process.env.NEXT_PUBLIC_DESKTOP_DOWNLOAD_URL ||
+    "https://github.com/hieuhoang203/Fe_Sublime/releases/latest";
+
+  useEffect(() => {
+    if (typeof window !== "undefined") {
+      const desktopFlag =
+        Boolean((window as unknown as { sublimeDesktop?: { isDesktop?: boolean } }).sublimeDesktop?.isDesktop) ||
+        navigator.userAgent.includes("SublimeDesktop");
+      setIsDesktopApp(desktopFlag);
+    }
+  }, []);
 
   const isHome = pathname === "/" || pathname === `/${userType}`;
 
@@ -167,8 +182,20 @@ export function Header({ userType }: HeaderProps) {
         </form>
       </div>
 
-      {/* Right: Authentic Spotify Auth Actions OR User Account Menu */}
+      {/* Right: Install Desktop App + Auth Actions OR User Account Menu */}
       <div className="flex items-center justify-end gap-1.5 sm:gap-2 shrink-0 lg:min-w-[180px]">
+        {!isDesktopApp && (
+          <a
+            href={desktopDownloadUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            title="Download Sublime for Windows (.exe)"
+            className="hidden md:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold text-[#b3b3b3] hover:text-white hover:scale-105 transition-all whitespace-nowrap"
+          >
+            <Download className="h-3.5 w-3.5" />
+            <span>Install App</span>
+          </a>
+        )}
         {!isAuthenticated ? (
           <div className="flex items-center gap-1 sm:gap-2">
             <Link
