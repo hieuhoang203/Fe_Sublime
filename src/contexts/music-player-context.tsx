@@ -13,6 +13,13 @@ import {
   AmbientLevels,
   AudioStudioEngine,
 } from "@/lib/audio-studio";
+import {
+  clearMediaSession,
+  registerMediaSessionActionHandlers,
+  updateMediaSessionMetadata,
+  updateMediaSessionPlaybackState,
+  updateMediaSessionPositionState,
+} from "@/lib/media-session";
 import { AXIOS_API, ArtistCredit } from "@/api/api.service";
 import { useAuth } from "@/contexts/auth-context";
 
@@ -125,6 +132,27 @@ export function MusicPlayerProvider({
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const studioRef = useRef<AudioStudioEngine | null>(null);
   const onEndedRef = useRef<() => void>(() => {});
+  const switchingTrackRef = useRef<boolean>(false);
+  const fallbackDurationRef = useRef<number>(0);
+
+  const syncPositionState = useCallback(() => {
+    const audio = audioRef.current;
+    if (!audio || !audio.src) {
+      updateMediaSessionPositionState(null);
+      return;
+    }
+    const rawDuration =
+      Number.isFinite(audio.duration) && audio.duration > 0
+        ? audio.duration
+        : fallbackDurationRef.current;
+    if (Number.isFinite(rawDuration) && rawDuration > 0) {
+      updateMediaSessionPositionState({
+        duration: rawDuration,
+        playbackRate: audio.playbackRate || 1,
+        position: audio.currentTime || 0,
+      });
+    }
+  }, []);
 
   // Initialize HTML5 Audio element + Web Audio Studio Engine once on client
   useEffect(() => {
@@ -140,6 +168,32 @@ export function MusicPlayerProvider({
       if (isFinite(audio.duration) && audio.duration > 0) {
         setDuration(Math.floor(audio.duration));
       }
+      syncPositionState();
+    };
+    const onDurationChange = () => {
+      if (isFinite(audio.duration) && audio.duration > 0) {
+        setDuration(Math.floor(audio.duration));
+      }
+      syncPositionState();
+    };
+    const onPlay = () => {
+      switchingTrackRef.current = false;
+      setIsPlaying(true);
+      updateMediaSessionPlaybackState("playing");
+      syncPositionState();
+    };
+    const onPause = () => {
+      if (!switchingTrackRef.current && !audio.ended) {
+        setIsPlaying(false);
+        updateMediaSessionPlaybackState("paused");
+        syncPositionState();
+      }
+    };
+    const onSeeked = () => {
+      syncPositionState();
+    };
+    const onRateChange = () => {
+      syncPositionState();
     };
     const onEnded = () => {
       onEndedRef.current();
@@ -147,31 +201,46 @@ export function MusicPlayerProvider({
 
     audio.addEventListener("timeupdate", onTimeUpdate);
     audio.addEventListener("loadedmetadata", onLoadedMeta);
+    audio.addEventListener("durationchange", onDurationChange);
+    audio.addEventListener("play", onPlay);
+    audio.addEventListener("pause", onPause);
+    audio.addEventListener("seeked", onSeeked);
+    audio.addEventListener("ratechange", onRateChange);
     audio.addEventListener("ended", onEnded);
 
     return () => {
       audio.pause();
       audio.removeEventListener("timeupdate", onTimeUpdate);
       audio.removeEventListener("loadedmetadata", onLoadedMeta);
+      audio.removeEventListener("durationchange", onDurationChange);
+      audio.removeEventListener("play", onPlay);
+      audio.removeEventListener("pause", onPause);
+      audio.removeEventListener("seeked", onSeeked);
+      audio.removeEventListener("ratechange", onRateChange);
       audio.removeEventListener("ended", onEnded);
+      clearMediaSession();
     };
-  }, []);
+  }, [syncPositionState]);
 
   // Load new song into HTML5 Audio element
   const setCurrentSong = useCallback((song: Song | null) => {
     setCurrentSongState(song);
     setCurrentTime(0);
     setDuration(song?.duration || 0);
+    fallbackDurationRef.current = song?.duration || 0;
     const audio = audioRef.current;
     if (!audio) return;
 
     if (song?.audioUrl) {
+      switchingTrackRef.current = true;
       audio.src = song.audioUrl;
       audio.load();
       AXIOS_API.INTERACTION.recordPlay(song.id).catch(() => {});
     } else {
+      switchingTrackRef.current = false;
       audio.pause();
       audio.removeAttribute("src");
+      updateMediaSessionPositionState(null);
     }
   }, []);
 
@@ -436,12 +505,172 @@ export function MusicPlayerProvider({
     }
   }, [queue, currentSong, repeatMode, setCurrentSong, replayCurrentTrack]);
 
-  const seekTo = useCallback((position: number) => {
-    setCurrentTime(position);
-    if (audioRef.current && audioRef.current.src) {
-      audioRef.current.currentTime = position;
+  const seekTo = useCallback(
+    (position: number) => {
+      const audio = audioRef.current;
+      const maxDur =
+        audio && Number.isFinite(audio.duration) && audio.duration > 0
+          ? audio.duration
+          : fallbackDurationRef.current;
+      const clamped =
+        maxDur > 0 ? Math.min(Math.max(0, position), maxDur) : Math.max(0, position);
+
+      setCurrentTime(clamped);
+      if (audio && audio.src) {
+        audio.currentTime = clamped;
+        syncPositionState();
+      }
+    },
+    [syncPositionState]
+  );
+
+  // ==================== WEB MEDIA SESSION API SYNC ====================
+
+  // 1. Sync MediaMetadata (title, multi-artist credits, album, multi-size artwork) & tab title
+  useEffect(() => {
+    if (!currentSong) {
+      updateMediaSessionMetadata(null);
+      updateMediaSessionPlaybackState("none");
+      updateMediaSessionPositionState(null);
+      if (typeof document !== "undefined") {
+        document.title = "Sublime";
+      }
+      return;
     }
-  }, []);
+
+    const artistLabel =
+      currentSong.artists && currentSong.artists.length > 0
+        ? currentSong.artists.map((a) => a.name).join(", ")
+        : currentSong.artist || "Sublime Artist";
+
+    updateMediaSessionMetadata({
+      title: currentSong.title,
+      artist: artistLabel,
+      album: currentSong.album || "Sublime",
+      coverUrl: currentSong.coverUrl,
+    });
+
+    syncPositionState();
+  }, [currentSong, syncPositionState]);
+
+  // 2. Sync playbackState ("none" | "playing" | "paused") & browser tab title
+  useEffect(() => {
+    if (!currentSong) {
+      updateMediaSessionPlaybackState("none");
+      if (typeof document !== "undefined") {
+        document.title = "Sublime";
+      }
+      return;
+    }
+
+    updateMediaSessionPlaybackState(isPlaying ? "playing" : "paused");
+    syncPositionState();
+
+    if (typeof document !== "undefined") {
+      const artistLabel =
+        currentSong.artists && currentSong.artists.length > 0
+          ? currentSong.artists.map((a) => a.name).join(", ")
+          : currentSong.artist || "Sublime";
+      document.title = isPlaying
+        ? `${currentSong.title} • ${artistLabel} — Sublime`
+        : "Sublime";
+    }
+  }, [currentSong, isPlaying, fxPreset, syncPositionState]);
+
+  // 3. Register all standard W3C Media Session action handlers
+  useEffect(() => {
+    if (!currentSong) {
+      registerMediaSessionActionHandlers({});
+      return;
+    }
+
+    const playableCount = queue.filter((s) => Boolean(s.audioUrl)).length;
+    const currentIndex = queue.findIndex((s) => s.id === currentSong.id);
+    const hasNext =
+      repeatMode === "all" ||
+      (isShuffled && playableCount > 1) ||
+      queue.some((s, idx) => idx > currentIndex && Boolean(s.audioUrl));
+
+    registerMediaSessionActionHandlers({
+      onPlay: () => {
+        const audio = audioRef.current;
+        if (!audio || !currentSong.audioUrl) return;
+        setIsPlaying(true);
+        studioRef.current?.attachAudioElement(audio);
+        studioRef.current?.applyPreset(fxPreset, audio);
+        audio.play().catch(() => {});
+      },
+      onPause: () => {
+        const audio = audioRef.current;
+        setIsPlaying(false);
+        audio?.pause();
+      },
+      onStop: () => {
+        const audio = audioRef.current;
+        setIsPlaying(false);
+        if (audio) {
+          audio.pause();
+          audio.currentTime = 0;
+        }
+        setCurrentTime(0);
+        updateMediaSessionPlaybackState("none");
+        updateMediaSessionPositionState(null);
+      },
+      onPreviousTrack: () => {
+        skipPrevious();
+      },
+      onNextTrack: hasNext
+        ? () => {
+            skipNext();
+          }
+        : null,
+      onSeekBackward: (offset) => {
+        const audio = audioRef.current;
+        const pos = audio ? audio.currentTime : 0;
+        seekTo(Math.max(0, pos - offset));
+      },
+      onSeekForward: (offset) => {
+        const audio = audioRef.current;
+        const pos = audio ? audio.currentTime : 0;
+        const maxDur =
+          audio && Number.isFinite(audio.duration) && audio.duration > 0
+            ? audio.duration
+            : fallbackDurationRef.current;
+        seekTo(maxDur > 0 ? Math.min(maxDur, pos + offset) : pos + offset);
+      },
+      onSeekTo: (seekTime, fastSeek) => {
+        const audio = audioRef.current;
+        const maxDur =
+          audio && Number.isFinite(audio.duration) && audio.duration > 0
+            ? audio.duration
+            : fallbackDurationRef.current;
+        const clamped =
+          maxDur > 0
+            ? Math.min(Math.max(0, seekTime), maxDur)
+            : Math.max(0, seekTime);
+
+        setCurrentTime(clamped);
+        if (audio && audio.src) {
+          if (fastSeek && typeof audio.fastSeek === "function") {
+            audio.fastSeek(clamped);
+          } else {
+            audio.currentTime = clamped;
+          }
+          syncPositionState();
+        }
+      },
+    });
+  }, [
+    currentSong,
+    queue,
+    repeatMode,
+    isShuffled,
+    fxPreset,
+    skipNext,
+    skipPrevious,
+    seekTo,
+    syncPositionState,
+  ]);
 
   const toggleMute = useCallback(() => {
     setIsMuted((prev) => !prev);

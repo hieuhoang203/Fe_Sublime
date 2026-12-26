@@ -19,6 +19,7 @@ export const metadata: Metadata = {
   title: "Sublime",
   description:
     "A modern music streaming platform with admin, artist, and user interfaces",
+  manifest: "/manifest.webmanifest",
   icons: {
     icon: [
       {
