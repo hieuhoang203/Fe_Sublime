@@ -3,6 +3,7 @@
 import { useState, useEffect, useCallback } from "react";
 import { Button } from "@/components/ui/button";
 import { useConfirmDialog } from "@/components/ui/confirm-dialog";
+import { Pagination, usePagination } from "@/components/ui/pagination";
 import { AXIOS_API, GenreItem } from "@/api/api.service";
 import { Music, Plus, Search, Edit, Trash2, Loader2, X } from "lucide-react";
 
@@ -136,6 +137,20 @@ export default function AdminGenres() {
 
   const filtered = genres;
 
+  const {
+    currentPage,
+    pageSize,
+    paginatedItems: paginatedGenres,
+    setCurrentPage,
+    setPageSize,
+    resetPage,
+  } = usePagination(filtered, 12);
+
+  useEffect(() => {
+    resetPage();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [searchTerm]);
+
   return (
     <div className="px-6 py-6 space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
@@ -190,7 +205,7 @@ export default function AdminGenres() {
         </div>
       ) : (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
-          {filtered.map((genre) => (
+          {paginatedGenres.map((genre) => (
             <div
               key={genre.id}
               className="group bg-[#181818] hover:bg-[#222222] border border-white/[0.06] rounded-lg p-5 transition-colors flex flex-col justify-between gap-4"
@@ -241,6 +256,18 @@ export default function AdminGenres() {
             </div>
           ))}
         </div>
+      )}
+
+      {!loading && filtered.length > 0 && (
+        <Pagination
+          currentPage={currentPage}
+          totalItems={filtered.length}
+          pageSize={pageSize}
+          pageSizeOptions={[12, 24, 48]}
+          onPageChange={setCurrentPage}
+          onPageSizeChange={setPageSize}
+          itemLabel="genres"
+        />
       )}
 
       {/* Create / Edit Modal */}

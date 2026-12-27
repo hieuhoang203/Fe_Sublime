@@ -3,6 +3,7 @@
 import { useState, useEffect, useCallback } from "react";
 import { AXIOS_API, AuthUser } from "@/api/api.service";
 import { useConfirmDialog } from "@/components/ui/confirm-dialog";
+import { Pagination, usePagination } from "@/components/ui/pagination";
 import { AccountDetailDrawer } from "@/components/admin/account-detail-drawer";
 import {
   Search,
@@ -113,6 +114,27 @@ export default function AdminUsers() {
     return roleFilter === "ALL" || u.role === roleFilter;
   });
 
+  const {
+    currentPage,
+    pageSize,
+    paginatedItems: paginatedUsers,
+    setCurrentPage,
+    setPageSize,
+    resetPage,
+  } = usePagination(filtered, 10);
+
+  useEffect(() => {
+    resetPage();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [roleFilter, search]);
+
+  const roleCounts: Record<string, number> = {
+    ALL: users.length,
+    USER: users.filter((u) => u.role === "USER").length,
+    ARTIST: users.filter((u) => u.role === "ARTIST").length,
+    ADMIN: users.filter((u) => u.role === "ADMIN").length,
+  };
+
   const statusBadge = (status: number) => {
     if (status === 1)
       return (
@@ -186,7 +208,7 @@ export default function AdminUsers() {
                   : "bg-[#232323] text-white hover:bg-[#2a2a2a]"
               )}
             >
-              {r}
+              {r} ({roleCounts[r] ?? 0})
             </button>
           ))}
         </div>
@@ -230,7 +252,7 @@ export default function AdminUsers() {
           </div>
 
           <div className="divide-y divide-white/[0.05]">
-            {filtered.map((user) => {
+            {paginatedUsers.map((user) => {
               const hasAvatar = Boolean(user.avatar) && !brokenAvatars[user.id];
               return (
                 <div
@@ -334,6 +356,18 @@ export default function AdminUsers() {
             })}
           </div>
         </div>
+      )}
+
+      {!loading && filtered.length > 0 && (
+        <Pagination
+          currentPage={currentPage}
+          totalItems={filtered.length}
+          pageSize={pageSize}
+          pageSizeOptions={[10, 20, 50]}
+          onPageChange={setCurrentPage}
+          onPageSizeChange={setPageSize}
+          itemLabel="users"
+        />
       )}
 
       <AccountDetailDrawer

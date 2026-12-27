@@ -5,6 +5,7 @@ import { AXIOS_API, AlbumItem } from "@/api/api.service";
 import { Button } from "@/components/ui/button";
 import { AlbumForm, AlbumFormData } from "@/components/forms/album-form";
 import { useConfirmDialog } from "@/components/ui/confirm-dialog";
+import { Pagination, usePagination } from "@/components/ui/pagination";
 import {
   Album,
   Search,
@@ -76,6 +77,20 @@ export default function AdminAlbums() {
     return statusFilter === "all" || album.status === statusFilter;
   });
 
+  const {
+    currentPage,
+    pageSize,
+    paginatedItems: paginatedAlbums,
+    setCurrentPage,
+    setPageSize,
+    resetPage,
+  } = usePagination(filteredAlbums, 10);
+
+  useEffect(() => {
+    resetPage();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [statusFilter, searchQuery]);
+
   const handleAlbumSubmit = async (data: AlbumFormData) => {
     setSaving(true);
     setError(null);
@@ -137,6 +152,13 @@ export default function AdminAlbums() {
   const totalPlays = albums.reduce((sum, a) => sum + (a.plays || 0), 0);
   const publishedCount = albums.filter((a) => a.status === "published").length;
   const draftCount = albums.filter((a) => a.status === "draft").length;
+  const archivedCount = albums.filter((a) => a.status === "archived").length;
+  const statusCounts = {
+    all: albums.length,
+    published: publishedCount,
+    draft: draftCount,
+    archived: archivedCount,
+  };
 
   return (
     <div className="px-4 sm:px-6 py-5 sm:py-6 space-y-6">
@@ -199,7 +221,7 @@ export default function AdminAlbums() {
                   : "bg-[#232323] text-white hover:bg-[#2a2a2a]"
               )}
             >
-              {st}
+              {st} ({statusCounts[st]})
             </button>
           ))}
         </div>
@@ -246,7 +268,7 @@ export default function AdminAlbums() {
           </div>
 
           <div className="divide-y divide-white/[0.05]">
-            {filteredAlbums.map((album) => (
+            {paginatedAlbums.map((album) => (
               <div
                 key={album.id}
                 className="flex flex-col gap-2.5 md:grid md:grid-cols-[2fr_1fr_90px_100px_140px] md:items-center md:gap-4 px-4 sm:px-5 py-3 hover:bg-white/[0.04] transition-colors"
@@ -343,6 +365,18 @@ export default function AdminAlbums() {
             ))}
           </div>
         </div>
+      )}
+
+      {!loading && filteredAlbums.length > 0 && (
+        <Pagination
+          currentPage={currentPage}
+          totalItems={filteredAlbums.length}
+          pageSize={pageSize}
+          pageSizeOptions={[10, 20, 50]}
+          onPageChange={setCurrentPage}
+          onPageSizeChange={setPageSize}
+          itemLabel="albums"
+        />
       )}
 
       <AlbumForm

@@ -3,6 +3,7 @@
 import { useState, useEffect, useCallback } from "react";
 import { AXIOS_API, AuthUser } from "@/api/api.service";
 import { Button } from "@/components/ui/button";
+import { Pagination, usePagination } from "@/components/ui/pagination";
 import { AccountDetailDrawer } from "@/components/admin/account-detail-drawer";
 import {
   Search,
@@ -85,7 +86,28 @@ export default function AdminArtists() {
     return true;
   });
 
-  const pendingCount = artists.filter((a) => a.status === 0).length;
+  const {
+    currentPage,
+    pageSize,
+    paginatedItems: paginatedArtists,
+    setCurrentPage,
+    setPageSize,
+    resetPage,
+  } = usePagination(filtered, 9);
+
+  useEffect(() => {
+    resetPage();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [statusFilter, search]);
+
+  const tabCounts = {
+    ALL: artists.length,
+    PENDING: artists.filter((a) => a.status === 0).length,
+    ACTIVE: artists.filter((a) => a.status === 1).length,
+    INACTIVE: artists.filter((a) => a.status === 2).length,
+  };
+
+  const pendingCount = tabCounts.PENDING;
 
   return (
     <div className="px-4 sm:px-6 py-5 sm:py-6 space-y-5 sm:space-y-6">
@@ -124,7 +146,7 @@ export default function AdminArtists() {
                   : "bg-[#232323] text-white hover:bg-[#2a2a2a]"
               )}
             >
-              {tab}
+              {tab} ({tabCounts[tab]})
             </button>
           ))}
         </div>
@@ -162,7 +184,7 @@ export default function AdminArtists() {
         </div>
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-          {filtered.map((artist) => {
+          {paginatedArtists.map((artist) => {
             const hasAvatar = Boolean(artist.avatar) && !brokenAvatars[artist.id];
             const displayName =
               artist.stageName || `${artist.firstName} ${artist.lastName}`;
@@ -264,6 +286,18 @@ export default function AdminArtists() {
             );
           })}
         </div>
+      )}
+
+      {!loading && filtered.length > 0 && (
+        <Pagination
+          currentPage={currentPage}
+          totalItems={filtered.length}
+          pageSize={pageSize}
+          pageSizeOptions={[9, 18, 36]}
+          onPageChange={setCurrentPage}
+          onPageSizeChange={setPageSize}
+          itemLabel="artists"
+        />
       )}
 
       <AccountDetailDrawer

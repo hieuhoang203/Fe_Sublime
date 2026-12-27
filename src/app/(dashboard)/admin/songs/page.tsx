@@ -3,6 +3,7 @@
 import { useState, useEffect, useCallback } from "react";
 import { AXIOS_API, SongItem } from "@/api/api.service";
 import { useConfirmDialog } from "@/components/ui/confirm-dialog";
+import { Pagination, usePagination } from "@/components/ui/pagination";
 import { useSongDrawer } from "@/contexts/song-drawer-context";
 import { useMusicPlayer } from "@/contexts/music-player-context";
 import {
@@ -101,6 +102,27 @@ export default function AdminSongs() {
     return true;
   });
 
+  const {
+    currentPage,
+    pageSize,
+    paginatedItems: paginatedSongs,
+    setCurrentPage,
+    setPageSize,
+    resetPage,
+  } = usePagination(filtered, 10);
+
+  useEffect(() => {
+    resetPage();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activeTab, search]);
+
+  const tabCounts = {
+    ALL: songs.length,
+    PENDING: songs.filter((s) => s.status === 0).length,
+    APPROVED: songs.filter((s) => s.status === 1).length,
+    REJECTED: songs.filter((s) => s.status === 2).length,
+  };
+
   const formatDuration = (sec: number) =>
     `${Math.floor((sec || 0) / 60)}:${((sec || 0) % 60).toString().padStart(2, "0")}`;
 
@@ -130,7 +152,7 @@ export default function AdminSongs() {
                   : "bg-[#232323] text-white hover:bg-[#2a2a2a]"
               )}
             >
-              {tab}
+              {tab} ({tabCounts[tab]})
             </button>
           ))}
         </div>
@@ -176,7 +198,7 @@ export default function AdminSongs() {
           </div>
 
           <div className="divide-y divide-white/[0.05]">
-            {filtered.map((song) => (
+            {paginatedSongs.map((song) => (
               <div
                 key={song.id}
                 className="flex flex-col gap-2.5 md:grid md:grid-cols-[1.8fr_1fr_90px_100px_140px] md:items-center md:gap-4 px-4 sm:px-5 py-3 hover:bg-white/[0.04] transition-colors"
@@ -289,6 +311,18 @@ export default function AdminSongs() {
             ))}
           </div>
         </div>
+      )}
+
+      {!loading && filtered.length > 0 && (
+        <Pagination
+          currentPage={currentPage}
+          totalItems={filtered.length}
+          pageSize={pageSize}
+          pageSizeOptions={[10, 20, 50]}
+          onPageChange={setCurrentPage}
+          onPageSizeChange={setPageSize}
+          itemLabel="songs"
+        />
       )}
 
       {ConfirmDialog}
